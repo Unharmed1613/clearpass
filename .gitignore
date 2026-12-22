@@ -1,0 +1,23 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+apk/
+.idea/
+*.iml
+
+# Release signing: keys and passwords stay local
+*.keystore
+*.jks
+!keystore/debug.keystore
+keystore.properties
+keystore/*.properties
+.superpowers/
+captures/
+
+# Vaults never go into the repo, except test vaults with made-up passwords
+*.kdbx
+*.kdb
+*.keyx
+!app/src/test/resources/vaults/*.kdbx
+!app/src/androidTest/assets/vaults/*.kdbx

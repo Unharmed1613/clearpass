@@ -1,0 +1,21 @@
+# clearpass
+
+A plain password manager for Android. Your passwords live in one encrypted file in the open KeePass format (KDBX), which you can also open on a computer with KeePassXC. No ads, no account, no server of our own.
+
+**Status:** planning. There is no app code yet, and nothing to install.
+
+Planned for version 1.0:
+
+- Create and open KDBX vaults, with folders, search and a password generator
+- Unlock with the master password or a fingerprint, lock automatically
+- Fill in passwords in apps and in Chrome
+- Sync through the vault file in a cloud folder, merging changes from phone and computer
+- History, recycle bin and backup copies
+- Import from Bitwarden, Chrome and Firefox
+- No internet permission
+
+Terms are defined in [GLOSSARY.md](GLOSSARY.md), decisions are recorded in [docs/adr](docs/adr).
+
+## License
+
+The source code is public so that anyone can read and review it. It is **not open source**: using, running, building, copying, modifying or distributing it requires written permission from the rights holder, Timo Genzen. See [LICENSE](LICENSE).
