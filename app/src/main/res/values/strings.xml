@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">clearpass</string>
+    <string name="start_placeholder">clearpass is being built. There is nothing to use yet.</string>
+</resources>
