@@ -65,8 +65,8 @@ private class FakeVaultFile(var content: ByteArray) : VaultFile {
 class VaultStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
-    /** A store that waits for itself cannot be cancelled. */
-    @get:Rule val timeout: Timeout = Timeout.seconds(120)
+    /** A store that waits for itself cannot be cancelled. Unlocking takes much longer in an emulator. */
+    @get:Rule val timeout: Timeout = Timeout.seconds(if (System.getProperty("java.vm.name") == "Dalvik") 900 else 120)
 
     private val t0 = Instant.parse("2027-01-02T09:00:00Z")
     private val t1 = t0.plusSeconds(60)

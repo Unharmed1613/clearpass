@@ -83,8 +83,8 @@ object VaultCodec {
 }
 ```
 
-- [ ] **Step 1:** Gerüst anlegen. Manifest: `allowBackup="false"` und `data_extraction_rules.xml`, die Cloud-Backup und Geräteumzug für alle Bereiche ausschließt; Icon `@mipmap/ic_launcher` liegt schon im Repo. `gradlew :app:assembleDebug` → BUILD SUCCESSFUL.
-- [ ] **Step 2:** Tests schreiben:
+- [x] **Step 1:** Gerüst anlegen. Manifest: `allowBackup="false"` und `data_extraction_rules.xml`, die Cloud-Backup und Geräteumzug für alle Bereiche ausschließt; Icon `@mipmap/ic_launcher` liegt schon im Repo. `gradlew :app:assembleDebug` → BUILD SUCCESSFUL.
+- [x] **Step 2:** Tests schreiben:
 
 ```kotlin
 @Test fun opensVaultsFromAllVersions()      // keepassxc, argon2d, v3: entry "Testbank" exists
@@ -95,10 +95,10 @@ object VaultCodec {
 @Test fun roundTripKeepsEverything()        // decode -> encode -> decode: content equal for all three files
 ```
 
-- [ ] **Step 3:** `gradlew :app:testDebugUnitTest --tests '*VaultCodecTest'` → FAIL (Klassen fehlen).
-- [ ] **Step 4:** Umsetzen. `FormatError.UnknownFormat` und Dateien unter 12 Bytes → `NotAVault`, `FormatError.UnsupportedVersion` → `UnsupportedVersion`, jede andere Ausnahme beim Lesen → `WrongPasswordOrDamaged`. `VaultException` trägt keine Ursache, weil deren Text Tresordaten enthalten kann. Neue Tresore mit `KeePassDatabase.Ver4x.create`.
-- [ ] **Step 5:** Tests erneut → PASS.
-- [ ] **Step 6:** Commit `feat: open and create vaults`.
+- [x] **Step 3:** `gradlew :app:testDebugUnitTest --tests '*VaultCodecTest'` → FAIL (Klassen fehlen).
+- [x] **Step 4:** Umsetzen. `FormatError.UnknownFormat` und Dateien unter 12 Bytes → `NotAVault`, `FormatError.UnsupportedVersion` → `UnsupportedVersion`, jede andere Ausnahme beim Lesen → `WrongPasswordOrDamaged`. `VaultException` trägt keine Ursache, weil deren Text Tresordaten enthalten kann. Neue Tresore mit `KeePassDatabase.Ver4x.create`.
+- [x] **Step 5:** Tests erneut → PASS.
+- [x] **Step 6:** Commit `feat: open and create vaults`.
 
 ### Task 2: Unbekannte Daten erkennen
 
@@ -106,7 +106,7 @@ object VaultCodec {
 
 **Interfaces:** Produces `class UnknownXmlDetector : XmlContentParser { val found: Set<String> }`, Einträge als `Parent/Element`, zum Beispiel `Entry/UnbekanntesFeld`. `VaultCodec.decode` füllt damit `Vault.unknownElements`.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun findsUnknownElement()        // unknown-xml.kdbx -> setOf("Entry/UnbekanntesFeld")
@@ -115,9 +115,9 @@ object VaultCodec {
 @Test fun reportsNamesNeverValues()    // "bleibt?" appears nowhere in unknownElements
 ```
 
-- [ ] **Step 2:** Tests laufen lassen → FAIL.
-- [ ] **Step 3:** Umsetzen: XML-Bytes lesen, mit SAX (`javax.xml.parsers`) alle Paare aus Eltern- und Elementname sammeln, gegen eine feste Liste der Elemente aus KDBX 3.1 bis 4.1 prüfen, dann an `DefaultXmlContentParser` weitergeben. Externe Entitäten nie laden (`resolveEntity` liefert leere Quelle). Die Liste aus der KDBX-Beschreibung auf keepass.info und den `xml`-Klassen von kotpass aufbauen: Bekannt ist nur, was kotpass auch wieder schreibt.
-- [ ] **Step 4:** Tests → PASS. Commit `feat: detect data that saving would drop`.
+- [x] **Step 2:** Tests laufen lassen → FAIL.
+- [x] **Step 3:** Umsetzen: XML-Bytes lesen, mit SAX (`javax.xml.parsers`) alle Paare aus Eltern- und Elementname sammeln, gegen eine feste Liste der Elemente aus KDBX 3.1 bis 4.1 prüfen, dann an `DefaultXmlContentParser` weitergeben. Externe Entitäten nie laden (`resolveEntity` liefert leere Quelle). Die Liste aus der KDBX-Beschreibung auf keepass.info und den `xml`-Klassen von kotpass aufbauen: Bekannt ist nur, was kotpass auch wieder schreibt.
+- [x] **Step 4:** Tests → PASS. Commit `feat: detect data that saving would drop`.
 
 ### Task 3: Einträge und Ordner bearbeiten
 
@@ -142,7 +142,7 @@ fun Vault.recycleFolder(id: UUID, now: Instant): Vault
 fun Vault.emptyRecycleBin(now: Instant): Vault
 ```
 
-- [ ] **Step 1:** Tests schreiben, jeweils nach Speichern und erneutem Öffnen geprüft:
+- [x] **Step 1:** Tests schreiben, jeweils nach Speichern und erneutem Öffnen geprüft:
 
 ```kotlin
 @Test fun editKeepsOldPasswordInHistory()     // history.last().password == old, lastModificationTime == now
@@ -159,9 +159,9 @@ fun Vault.emptyRecycleBin(now: Instant): Vault
 @Test fun historyRespectsVaultLimit()         // historyMaxItems = 10, 12 edits -> 10 versions, newest kept
 ```
 
-- [ ] **Step 2:** Tests laufen lassen → FAIL.
-- [ ] **Step 3:** Umsetzen mit den kotpass-Funktionen aus `database.modifiers` (`modifyEntry` + `withHistory`, `moveEntry`, `removeEntry`, `cleanupHistory` …). Zeiten danach selbst setzen, damit `now` gilt. Einträge und Ordner, die in den Papierkorb gehen, merken sich `previousParentGroup`. Leere Felder als leeren Text speichern, nicht weglassen.
-- [ ] **Step 4:** Tests → PASS. Commit `feat: edit entries and folders with history and recycle bin`.
+- [x] **Step 2:** Tests laufen lassen → FAIL.
+- [x] **Step 3:** Umsetzen mit den kotpass-Funktionen aus `database.modifiers` (`modifyEntry` + `withHistory`, `moveEntry`, `removeEntry`, `cleanupHistory` …). Zeiten danach selbst setzen, damit `now` gilt. Einträge und Ordner, die in den Papierkorb gehen, merken sich `previousParentGroup`. Leere Felder als leeren Text speichern, nicht weglassen.
+- [x] **Step 4:** Tests → PASS. Commit `feat: edit entries and folders with history and recycle bin`.
 
 ### Task 4: Suche
 
@@ -169,7 +169,7 @@ fun Vault.emptyRecycleBin(now: Instant): Vault
 
 **Interfaces:** Produces `fun Vault.search(query: String): List<Entry>`
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun findsInTitleUserUrlNotes()
@@ -181,7 +181,7 @@ fun Vault.emptyRecycleBin(now: Instant): Vault
 @Test fun blankQueryReturnsNothing()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen; Vergleich über `Normalizer.Form.NFD` ohne Akzente und `lowercase(Locale.ROOT)`. **Step 4:** → PASS. Commit `feat: search entries`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen; Vergleich über `Normalizer.Form.NFD` ohne Akzente und `lowercase(Locale.ROOT)`. **Step 4:** → PASS. Commit `feat: search entries`.
 
 ### Task 5: Passwortgenerator
 
@@ -199,8 +199,8 @@ class PasswordGenerator(private val random: SecureRandom = SecureRandom()) {
 }
 ```
 
-- [ ] **Step 1:** Wortlisten holen, je 7776 Wörter, ohne Würfelzahlen: Englisch [EFF](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) (CC BY 4.0 laut eff.org/copyright, für die Liste nicht eigens genannt), Deutsch [de-7776-v1.txt](https://github.com/dys2p/wordlists-de) (CC0). Quelle und Lizenz beider Listen und von kotpass (MIT) in `docs/third-party.md` eintragen; Teil 2 zeigt sie in der App.
-- [ ] **Step 2:** Tests schreiben:
+- [x] **Step 1:** Wortlisten holen, je 7776 Wörter, ohne Würfelzahlen: Englisch [EFF](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) (CC BY 4.0 laut eff.org/copyright, für die Liste nicht eigens genannt), Deutsch [de-7776-v1.txt](https://github.com/dys2p/wordlists-de) (CC0). Quelle und Lizenz beider Listen und von kotpass (MIT) in `docs/third-party.md` eintragen; Teil 2 zeigt sie in der App.
+- [x] **Step 2:** Tests schreiben:
 
 ```kotlin
 @Test fun hasRequestedLengthAndEveryChosenKind()   // 1000 runs, also for length 8
@@ -211,7 +211,7 @@ class PasswordGenerator(private val random: SecureRandom = SecureRandom()) {
 @Test fun wordListsAreComplete()                   // 7776 each, no duplicates, no blanks, lower case
 ```
 
-- [ ] **Step 3:** → FAIL. **Step 4:** Umsetzen: nur `SecureRandom.nextInt(bound)`, kein Modulo. Fehlt nach dem Ziehen eine gewählte Zeichenart, das ganze Passwort neu ziehen. **Step 5:** → PASS. Commit `feat: generate passwords and passphrases`.
+- [x] **Step 3:** → FAIL. **Step 4:** Umsetzen: nur `SecureRandom.nextInt(bound)`, kein Modulo. Fehlt nach dem Ziehen eine gewählte Zeichenart, das ganze Passwort neu ziehen. **Step 5:** → PASS. Commit `feat: generate passwords and passphrases`.
 
 ### Task 6: Rechenaufwand fürs Entsperren
 
@@ -233,7 +233,7 @@ object KdfTuning {
 fun Vault.withFasterUnlock(rounds: Long): Vault                           // never raises the current cost
 ```
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun scalesRounds()                   // 300 ms for 3 rounds -> 10
@@ -243,7 +243,7 @@ fun Vault.withFasterUnlock(rounds: Long): Vault                           // nev
 @Test fun aesVaultIsNeverOffered()         // v3.kdbx -> isSlow == false
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen; `measure()` legt einen leeren Tresor an und stoppt das Öffnen, der zweite Lauf zählt. **Step 4:** → PASS. Commit `feat: tune unlock cost`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen; `measure()` legt einen leeren Tresor an und stoppt das Öffnen, der zweite Lauf zählt. **Step 4:** → PASS. Commit `feat: tune unlock cost`.
 
 Die Grenze von 3 Sekunden ist eine Annahme dieses Plans. Festgelegt ist nur das Ziel von etwa 1 Sekunde.
 
@@ -280,7 +280,7 @@ fun mergeVaults(local: Vault, remote: Vault, base: Vault?): MergeResult
 
 `unknownElements` beider Seiten vereinigen.
 
-- [ ] **Step 1:** Tests schreiben. Hilfsfunktion `diverge(base, local = {…}, remote = {…})` baut beide Fassungen und prüft nach jedem Fall, dass kein Passwort aus `local` oder `remote` fehlt, außer bei gewollter Löschung.
+- [x] **Step 1:** Tests schreiben. Hilfsfunktion `diverge(base, local = {…}, remote = {…})` baut beide Fassungen und prüft nach jedem Fall, dass kein Passwort aus `local` oder `remote` fehlt, außer bei gewollter Löschung.
 
 ```kotlin
 @Test fun identicalVaultsStayIdentical()                    // no notice, no extra history
@@ -303,11 +303,11 @@ fun mergeVaults(local: Vault, remote: Vault, base: Vault?): MergeResult
 @Test fun mergedVaultSurvivesSaving()                       // encode -> decode equal
 ```
 
-- [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** Umsetzen: beide Bäume in Tabellen `UUID → Element + Elternordner` auflösen, je Element nach den Regeln entscheiden, dann den Baum von der lokalen Wurzel neu aufbauen. Was keinen gültigen Elternordner hat, kommt in die Wurzel. Haben die Tresore verschiedene Wurzel-UUIDs, gelten beide Wurzeln als dieselbe. „Geändert“ heißt: andere `lastModificationTime` oder andere Felder als in `base`.
-- [ ] **Step 4:** → PASS.
-- [ ] **Step 5:** Zufallstest ergänzen: `@Test fun randomEditsNeverLosePasswords()`, 300 Läufe mit festem Startwert, je 1 bis 10 zufällige Änderungen aus Task 3 pro Seite, geprüft mit der Regel aus Step 1. → PASS.
-- [ ] **Step 6:** Commit `feat: merge vaults without losing passwords`.
+- [x] **Step 2:** → FAIL.
+- [x] **Step 3:** Umsetzen: beide Bäume in Tabellen `UUID → Element + Elternordner` auflösen, je Element nach den Regeln entscheiden, dann den Baum von der lokalen Wurzel neu aufbauen. Was keinen gültigen Elternordner hat, kommt in die Wurzel. Haben die Tresore verschiedene Wurzel-UUIDs, gelten beide Wurzeln als dieselbe. „Geändert“ heißt: andere `lastModificationTime` oder andere Felder als in `base`.
+- [x] **Step 4:** → PASS.
+- [x] **Step 5:** Zufallstest ergänzen: `@Test fun randomEditsNeverLosePasswords()`, 300 Läufe mit festem Startwert, je 1 bis 10 zufällige Änderungen aus Task 3 pro Seite, geprüft mit der Regel aus Step 1. → PASS.
+- [x] **Step 6:** Commit `feat: merge vaults without losing passwords`.
 
 ### Task 8: Arbeitsdateien und Sicherungskopien
 
@@ -330,7 +330,7 @@ class VaultStorage(private val dir: File, private val maxBackups: Int = 10) {
 
 Alle Dateien sind verschlüsselte Tresore, nie Klartext: `base.kdbx`, `pending.kdbx`, `backups/2026-12-23T18-04-05Z.kdbx`.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun keepsTenNewestBackups()
@@ -340,7 +340,7 @@ Alle Dateien sind verschlüsselte Tresore, nie Klartext: `base.kdbx`, `pending.k
 @Test fun failedWriteKeepsOldFile()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen: in `.tmp` schreiben, `fd.sync()`, dann `Files.move` mit `ATOMIC_MOVE` und `REPLACE_EXISTING`. Alte Sicherungen erst löschen, wenn die neue steht. **Step 4:** → PASS. Commit `feat: keep backup copies and pending saves`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen: in `.tmp` schreiben, `fd.sync()`, dann `Files.move` mit `ATOMIC_MOVE` und `REPLACE_EXISTING`. Alte Sicherungen erst löschen, wenn die neue steht. **Step 4:** → PASS. Commit `feat: keep backup copies and pending saves`.
 
 ### Task 9: Öffnen und Speichern
 
@@ -385,7 +385,7 @@ Wirft das Zusammenführen eine Ausnahme: eigenen Stand als Sicherung ablegen, `M
 
 Alle Aufrufe laufen nacheinander (`Mutex`), weil später auch der Autofill-Dienst speichert.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun plainSaveWritesAndBacksUpPreviousFile()
@@ -404,17 +404,17 @@ Alle Aufrufe laufen nacheinander (`Mutex`), weil später auch der Autofill-Diens
 @Test fun parallelSavesDoNotLoseEdits()                // two coroutines, different entries
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. **Step 5:** Commit `feat: open and save vaults safely`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. **Step 5:** Commit `feat: open and save vaults safely`.
 
 ### Task 10: Gegenprobe und Unterlagen
 
 **Files:** Create `app/src/test/java/eu/clearpass/app/KeePassXcCheckTest.kt`; Modify `README.md`, `GLOSSARY.md`, `docs/adr/0003-…md`; im Projektordner `clearpass-funktionen.md`, `clearpass-entscheidungen.md`, `clearpass.md`
 
-- [ ] **Step 1:** Test, der nur läuft, wenn die Umgebungsvariable `KEEPASSXC_CLI` auf `keepassxc-cli.exe` zeigt (`assumeTrue`): einen Tresor mit clearpass anlegen, ändern und zusammenführen, dann mit `keepassxc-cli export` lesen und Titel, Benutzernamen, Passwörter und Verlauf vergleichen. KeePassXC 2.8.0 lag beim Versuch vom 22.12. vor, ist aber nicht unter `C:\Program Files` installiert; den Pfad vorher klären. → PASS, nicht übersprungen.
-- [ ] **Step 2:** Alle Tests: `gradlew :app:testDebugUnitTest :app:lintDebug` → BUILD SUCCESSFUL, 0 Fehler.
-- [ ] **Step 3:** `gradlew :app:assembleRelease`, dann mit `aapt2 dump permissions` prüfen: kein `INTERNET`.
+- [x] **Step 1:** Test, der nur läuft, wenn die Umgebungsvariable `KEEPASSXC_CLI` auf `keepassxc-cli.exe` zeigt (`assumeTrue`): einen Tresor mit clearpass anlegen, ändern und zusammenführen, dann mit `keepassxc-cli export` lesen und Titel, Benutzernamen, Passwörter und Verlauf vergleichen. KeePassXC 2.8.0 lag beim Versuch vom 22.12. vor, ist aber nicht unter `C:\Program Files` installiert; den Pfad vorher klären. → PASS, nicht übersprungen.
+- [x] **Step 2:** Alle Tests: `gradlew :app:testDebugUnitTest :app:lintDebug` → BUILD SUCCESSFUL, 0 Fehler.
+- [x] **Step 3:** `gradlew :app:assembleRelease`, dann mit `aapt2 dump permissions` prüfen: kein `INTERNET`.
 - [ ] **Step 4:** Debug-Version auf `emulator-5582` installieren und starten: leerer Startbildschirm, kein Absturz. „dev clearpass“ auf den Startbildschirm legen, per Screenshot prüfen.
-- [ ] **Step 5:** ADR 0003 ergänzen: clearpass merkt sich den letzten gemeinsamen Stand, und fehlt er, bleibt ein gelöschter Eintrag erhalten. `GLOSSARY.md` um **Pending save** ergänzen. README-Status anpassen. Projektunterlagen nachführen.
+- [x] **Step 5:** ADR 0003 ergänzen: clearpass merkt sich den letzten gemeinsamen Stand, und fehlt er, bleibt ein gelöschter Eintrag erhalten. `GLOSSARY.md` um **Pending save** ergänzen. README-Status anpassen. Projektunterlagen nachführen.
 - [ ] **Step 6:** Commit `docs: record the vault core`. Danach `C:\Users\localuser\code\clearpass-versuch` nur nach Timos Zustimmung löschen.
 
 ---
