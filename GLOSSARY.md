@@ -64,6 +64,10 @@ _Avoid_: error
 A complete earlier **Vault** file that clearpass keeps before saving.
 _Avoid_: history, export
 
+**Pending save**:
+Changes the user saved that have not reached the **Vault** file in the **Cloud folder** yet. They are kept on the device and go in with the next save.
+_Avoid_: draft, queue, offline copy
+
 **Import**:
 Adding **Entries** from another password manager's export file. Opening an existing **Vault** is not an import.
 _Avoid_: sync, merge

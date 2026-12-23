@@ -9,3 +9,7 @@ This differs on purpose from KeePassXC, where the later action wins. kotpass has
 - Both files are kept as backup copies before a merge. If merging fails, clearpass saves its version as a separate file and warns.
 - Cloud folders have no file lock, so a small gap remains between the last check and the write. clearpass compares file contents, not timestamps, because providers may not report those reliably.
 - An entry that KeePassXC would drop can reappear after a merge in clearpass.
+- clearpass remembers the last state both sides shared. It tells which side changed an entry, so a device with a wrong clock does not push a new password into the history. If that state is missing, only the times decide, and a deleted entry comes back if the other side still has it.
+- Taking an entry out of the recycle bin or moving it to another folder counts as a change here, too: it beats a permanent deletion on the other side.
+- If both sides moved folders into each other, the places on the phone apply. Merging again can put such a folder elsewhere. Entries are not affected.
+- clearpass does not use the functions of kotpass 0.13.0 for removing groups and cleaning up histories: the first forgets earlier deletions, the second drops versions older than a year.
