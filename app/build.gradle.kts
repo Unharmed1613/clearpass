@@ -22,6 +22,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -71,6 +72,12 @@ android {
 
     androidResources { generateLocaleConfig = true }
 
+    // The same tests also run on a device, because Android brings its own XML parser and file system.
+    sourceSets.getByName("androidTest") {
+        kotlin.directories.add("src/test/java")
+        resources.directories.add("src/test/resources")
+    }
+
     testOptions.unitTests.all { it.maxParallelForks = 3 }
 }
 
@@ -89,6 +96,11 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 // APK for the website (apk/clearpass-release.apk, ignored by Git).

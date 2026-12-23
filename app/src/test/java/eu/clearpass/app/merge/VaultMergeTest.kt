@@ -150,6 +150,15 @@ class VaultMergeTest {
         }
     }
 
+    /** The cloud folder went back to an older file. That is no edit. */
+    @Test fun staleFileDoesNotRevertAnEdit() {
+        val newer = base.set(a, "a1", t10)
+        for (result in listOf(mergeChecked(newer, base, newer), mergeChecked(base, newer, newer))) {
+            assertEquals("a1", result.vault.entry(a)!!.secret)
+            assertEquals(emptyList<MergeNotice>(), result.notices)
+        }
+    }
+
     @Test fun editsInTheSameSecondKeepBothVersions() {
         val result = diverge(local = { set(a, "lokal", t10) }, remote = { set(a, "fern", t10) })
         assertEquals("lokal", result.vault.entry(a)!!.secret)

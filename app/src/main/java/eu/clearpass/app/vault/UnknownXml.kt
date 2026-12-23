@@ -1,5 +1,6 @@
 package eu.clearpass.app.vault
 
+import app.keemobile.kotpass.models.AutoTypeItem
 import app.keemobile.kotpass.models.DatabaseContent
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryFields
@@ -20,9 +21,11 @@ import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
 
 /**
- * Reads vault content like kotpass does and makes up for two gaps:
+ * Reads vault content like kotpass does and makes up for its gaps:
  * - [found] names the elements that kotpass skips and would therefore drop when saving, as `Parent/Element`. Never values.
- * - Unprotected fields keep the spaces at their edges. kotpass trims them, even in passwords.
+ * - Unprotected fields, folder names and folder notes keep the spaces at their edges. kotpass trims them, even in passwords.
+ * - Auto-type associations without a sequence stay. kotpass drops them.
+ * - Files whose attachments kotpass would mix up are refused with [UnsupportedContentException].
  */
 internal class VaultXmlParser : XmlContentParser by DefaultXmlContentParser {
     var found: Set<String> = emptySet()
@@ -35,43 +38,64 @@ internal class VaultXmlParser : XmlContentParser by DefaultXmlContentParser {
         val scan = Scan()
         SAXParserFactory.newInstance().newSAXParser().parse(xmlData.inputStream(), scan)
         found = scan.found
-        val content = DefaultXmlContentParser.unmarshalContent(xmlData, contextBlock)
-        return if (scan.untrimmed.isEmpty()) content else content.copy(group = content.group.restore(scan.untrimmed))
+        if (scan.hasProtectedAttachments) throw UnsupportedContentException()
+        val content = DefaultXmlContentParser.unmarshalContent(xmlData) { meta ->
+            // kotpass keeps equal attachments once, but entries name them by position.
+            contextBlock(meta).also { if (scan.highestAttachment >= it.binaries.size) throw UnsupportedContentException() }
+        }
+        return content.copy(group = content.group.restore(scan))
     }
 }
+
+internal class UnsupportedContentException : Exception()
 
 /** Which version of which entry; [history] is -1 for the current one. */
 private data class VersionKey(val entry: UUID, val history: Int)
 
-private fun Group.restore(fields: Map<VersionKey, Map<String, String>>): Group = copy(
+private fun Group.restore(scan: Scan): Group = copy(
+    name = scan.folderNames[uuid] ?: name,
+    notes = scan.folderNotes[uuid] ?: notes,
     entries = entries.map { entry ->
-        entry.restore(fields[VersionKey(entry.uuid, -1)]).copy(
-            history = entry.history.mapIndexed { i, old -> old.restore(fields[VersionKey(entry.uuid, i)]) },
+        entry.restore(scan.versions[VersionKey(entry.uuid, -1)]).copy(
+            history = entry.history.mapIndexed { i, old -> old.restore(scan.versions[VersionKey(entry.uuid, i)]) },
         )
     },
-    groups = groups.map { it.restore(fields) },
+    groups = groups.map { it.restore(scan) },
 )
 
-private fun Entry.restore(texts: Map<String, String>?): Entry =
-    if (texts == null) this else copy(fields = EntryFields(fields + texts.mapValues { EntryValue.Plain(it.value) }))
+private fun Entry.restore(version: ScannedVersion?): Entry = if (version == null) this else copy(
+    fields = EntryFields(fields + version.untrimmed.mapValues { EntryValue.Plain(it.value) }),
+    autoType = autoType?.copy(items = version.autoType),
+)
+
+private class ScannedVersion(val historyIndex: Int) {
+    var id: UUID? = null
+    var historyCount = 0
+    val untrimmed = HashMap<String, String>()
+    val autoType = mutableListOf<AutoTypeItem>()
+}
 
 private class Scan : DefaultHandler() {
     val found = sortedSetOf<String>()
-    val untrimmed = HashMap<VersionKey, Map<String, String>>()
+    val versions = HashMap<VersionKey, ScannedVersion>()
+    val folderNames = HashMap<UUID, String>()
+    val folderNotes = HashMap<UUID, String>()
+    var hasProtectedAttachments = false
+        private set
+    var highestAttachment = -1
+        private set
 
-    private class OpenEntry(val historyIndex: Int) {
-        var id: UUID? = null
-        var historyCount = 0
-        val fields = HashMap<String, String>()
-    }
-
+    private val ambiguous = HashSet<VersionKey>()
+    private val folders = ArrayDeque<UUID?>()
     private val path = ArrayDeque<String>()
-    private val entries = ArrayDeque<OpenEntry>()
+    private val entries = ArrayDeque<ScannedVersion>()
     private val text = StringBuilder()
     private var skippedDepth = 0
     private var key = ""
     private var value = ""
     private var isProtected = false
+    private var window = ""
+    private var sequence = ""
 
     override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes) {
         val name = qName.orEmpty().ifEmpty { localName.orEmpty() }
@@ -84,9 +108,16 @@ private class Scan : DefaultHandler() {
             return
         }
         when (name) {
-            "Entry" -> entries += OpenEntry(if (path.last() == "History") entries.last().historyCount++ else -1)
+            "Group" -> folders += null
+            "Association" -> { window = ""; sequence = "" }
+            "Item" -> { key = ""; value = "" }
+            "Binary" -> if (path.last() == "Binaries" && PROTECTED.any { attributes.getValue(it).toBoolean() }) hasProtectedAttachments = true
+            "Entry" -> entries += ScannedVersion(if (path.last() == "History") entries.last().historyCount++ else -1)
             "String" -> { key = ""; value = ""; isProtected = false }
-            "Value" -> isProtected = PROTECTED.any { attributes.getValue(it).toBoolean() }
+            "Value" -> {
+                isProtected = PROTECTED.any { attributes.getValue(it).toBoolean() }
+                attributes.getValue("Ref")?.toIntOrNull()?.let { highestAttachment = maxOf(highestAttachment, it) }
+            }
         }
         path += name
     }
@@ -104,17 +135,36 @@ private class Scan : DefaultHandler() {
         val parent = path.lastOrNull()
         when {
             name == "UUID" && parent == "Entry" -> entries.last().id = uuid(text.toString())
+            name == "UUID" && parent == "Group" -> folders[folders.lastIndex] = uuid(text.toString())
+            name == "Name" && parent == "Group" -> folders.last()?.let { folderNames[it] = text.toString() }
+            name == "Notes" && parent == "Group" -> folders.last()?.let { folderNotes[it] = text.toString() }
+            name == "Group" -> folders.removeLast()
+            name == "Window" -> window = text.toString().trim()
+            name == "KeystrokeSequence" -> sequence = text.toString().trim()
+            name == "Association" -> if (window.isEmpty()) found += "Association/Window" else entries.last().autoType += AutoTypeItem(window, sequence)
+            parent == "Item" && name == "Key" -> key = text.toString()
+            parent == "Item" && name == "Value" -> value = text.toString()
+            name == "Item" -> if (key.isNotBlank() && value.isEmpty()) found += "Item/Value"
             parent == "String" && name == "Key" -> key = text.toString().trim()
             parent == "String" && name == "Value" -> value = text.toString()
-            name == "String" -> if (!isProtected && value != value.trim() && key.isNotEmpty()) entries.last().fields[key] = value
+            name == "String" -> if (!isProtected && value != value.trim() && key.isNotEmpty()) entries.last().untrimmed[key] = value
             name == "Entry" -> {
                 val entry = entries.removeLast()
                 // A historic version belongs to the entry around it.
                 val id = if (entry.historyIndex >= 0) entries.last().id else entry.id
-                if (id != null && entry.fields.isNotEmpty()) untrimmed[VersionKey(id, entry.historyIndex)] = entry.fields
+                if (id != null) add(VersionKey(id, entry.historyIndex), entry)
             }
         }
         text.setLength(0)
+    }
+
+    /** If a damaged file uses an id twice, it is unclear which entry is meant. Then leave both as kotpass reads them. */
+    private fun add(key: VersionKey, version: ScannedVersion) {
+        if (key in ambiguous || versions.put(key, version) != null) {
+            versions.remove(key)
+            ambiguous += key
+            found += "Entry/UUID"
+        }
     }
 
     /** Never loads anything from outside the file. */

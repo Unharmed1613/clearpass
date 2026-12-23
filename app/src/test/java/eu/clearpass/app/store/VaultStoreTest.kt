@@ -36,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.rules.Timeout
 
 private class FakeVaultFile(var content: ByteArray) : VaultFile {
     var offline = false
@@ -63,6 +64,9 @@ private class FakeVaultFile(var content: ByteArray) : VaultFile {
 
 class VaultStoreTest {
     @get:Rule val folder = TemporaryFolder()
+
+    /** A store that waits for itself cannot be cancelled. */
+    @get:Rule val timeout: Timeout = Timeout.seconds(120)
 
     private val t0 = Instant.parse("2027-01-02T09:00:00Z")
     private val t1 = t0.plusSeconds(60)
@@ -427,6 +431,118 @@ class VaultStoreTest {
         store.save(vault.set(b, "b1"))
         file.offline = false
         assertEquals(mapOf(a to "a1", b to "b1"), restarted().open().vault.secrets())
+    }
+
+    /** The cloud app confirmed the write, but its server did not take it or went back to an older version. */
+    @Test fun confirmedSaveThatVanishesIsBroughtBack() = test {
+        val old = file.content
+        val (vault, c) = store.open().vault.set(a, "a1").addEntry(initial.root.uuid, EntryDraft("C", "", "c0", "", ""), t1)
+        store.save(vault).saved()
+        file.content = old
+        val again = restarted()
+        val opened = again.open()
+        assertEquals(mapOf(a to "a1", b to "b0", c to "c0"), opened.vault.secrets())
+        assertTrue(opened.needsSave)
+        assertEquals(setOf(a, c), opened.notices.filter { it.kind == NoticeKind.RESTORED_FROM_DEVICE }.map { it.entryId }.toSet())
+        // Also if the app is closed again before it saves.
+        val third = restarted()
+        val reopened = third.open()
+        assertEquals("a1", reopened.vault.entry(a)!!.secret)
+        third.save(reopened.vault).saved()
+        assertEquals(mapOf(a to "a1", b to "b0", c to "c0"), decode(file.content).secrets())
+    }
+
+    @Test fun vanishedSaveIsNotRevertedWhileOpen() = test {
+        val old = file.content
+        val saved = store.save(store.open().vault.set(a, "a1")).saved()
+        file.content = old
+        store.save(saved.vault.set(b, "b1", t2)).saved()
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(file.content).secrets())
+    }
+
+    @Test fun ordinaryChangesOnTheComputerAreNoLoss() = test {
+        store.open()
+        onComputer { set(b, "b1").deleteEntryForever(a, t2) }
+        val opened = restarted().open()
+        assertEquals(mapOf(b to "b1"), opened.vault.secrets())
+        assertFalse(opened.needsSave)
+        assertEquals(emptyList<Any>(), opened.notices)
+    }
+
+    @Test fun emptyFileAfterFailedWriteIsNotOurs() = test {
+        val vault = store.open().vault
+        file.beforeRead = { if (file.writes == 1) file.offline = true }
+        val kept = store.save(vault.set(a, "a1")) as SaveResult.KeptOnDevice
+        file.beforeRead = {}
+        file.offline = false
+        file.content = ByteArray(0)
+        assertEquals(KeepReason.REMOTE_DAMAGED, store.save(kept.vault).reason())
+        assertEquals(0, file.content.size)
+    }
+
+    @Test fun secondConflictOnTheSameEntryIsReportedToo() = test {
+        store.open()
+        file.offline = true
+        val phone = restarted()
+        phone.save(phone.open().vault.set(a, "handy 1"))
+        file.offline = false
+        onComputer { set(a, "pc 1", t2) }
+        val again = restarted()
+        val opened = again.open()
+        assertEquals(listOf(NoticeKind.EDITED_ON_BOTH), opened.notices.map { it.kind })
+        onComputer { set(a, "pc 2", t2.plusSeconds(20)) }
+        val saved = again.save(opened.vault.set(a, "handy 2", t2.plusSeconds(10))).saved()
+        assertEquals("pc 2", saved.vault.entry(a)!!.secret)
+        assertEquals(listOf(NoticeKind.EDITED_ON_BOTH), saved.notices.map { it.kind })
+    }
+
+    @Test fun halfFileOpensLastKnownStateAndCanBeReplaced() = test {
+        store.open()
+        val half = file.content.copyOf(file.content.size / 2)
+        file.content = half
+        val again = restarted()
+        val opened = again.open()
+        assertTrue(opened.fileUnreadable)
+        assertEquals("a0", opened.vault.entry(a)!!.secret)
+        val kept = again.save(opened.vault.set(a, "a1")) as SaveResult.KeptOnDevice
+        assertArrayEquals(half, file.content)
+        again.replaceUnreadableFile(kept.vault).saved()
+        assertEquals("a1", decode(file.content).entry(a)!!.secret)
+        assertTrue(storage.backups().any { it.file.readBytes().contentEquals(half) })
+    }
+
+    /** The app died right after emptying the file, before anything was written. */
+    @Test fun emptiedFileCanBeReplaced() = test {
+        val vault = store.open().vault
+        file.content = ByteArray(100)
+        val kept = store.save(vault.set(a, "a1")) as SaveResult.KeptOnDevice
+        assertEquals(KeepReason.REMOTE_DAMAGED, kept.reason)
+        store.replaceUnreadableFile(kept.vault).saved()
+        assertEquals("a1", decode(file.content).entry(a)!!.secret)
+    }
+
+    @Test fun replacingAReadableFileStillMerges() = test {
+        val vault = store.open().vault
+        onComputer { set(b, "b1") }
+        store.replaceUnreadableFile(vault.set(a, "a1")).saved()
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(file.content).secrets())
+    }
+
+    @Test fun repeatedFailuresDoNotPushBackupsOut() = test {
+        val vault = store.open().vault
+        storage.addBackup(TestVaults.bytes("v3"), t0.minusSeconds(60))
+        onComputer { set(b, "b1") }
+        file.arriving = { file.content }
+        var next = vault.set(a, "a1")
+        repeat(12) { next = store.save(next).vault }
+        assertTrue(storage.backups().any { it.file.readBytes().contentEquals(TestVaults.bytes("v3")) })
+    }
+
+    @Test fun consentCoversOnlyWhatWasShown() = test {
+        val vault = store.open().vault
+        file.content = TestVaults.bytes("unknown-xml")
+        assertEquals(KeepReason.UNKNOWN_DATA, store.save(vault.set(a, "a1"), acceptUnknownLoss = true).reason())
+        assertEquals(0, file.writes)
     }
 
     /** Everything clearpass keeps on the device is encrypted. */

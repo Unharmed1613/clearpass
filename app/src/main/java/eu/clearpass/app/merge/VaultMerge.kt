@@ -24,6 +24,9 @@ enum class NoticeKind {
 
     /** One side permanently deleted the entry, the other changed it. It stays. */
     KEPT_DESPITE_DELETION,
+
+    /** The file lacked a version that was already saved in it, so it came back from the copy on the device. */
+    RESTORED_FROM_DEVICE,
 }
 
 data class MergeNotice(val kind: NoticeKind, val entryId: UUID, val title: String) {
@@ -44,6 +47,22 @@ fun mergeVaults(local: Vault, remote: Vault, base: Vault?): MergeResult {
     val mixed = local.db.header.version.major != remote.db.header.version.major
     fun prepare(vault: Vault) = if (mixed) vault.withPlainBinaries() else vault
     return Merge(prepare(local), prepare(remote), base?.let(::prepare)).run()
+}
+
+/**
+ * The entries of [earlier] whose version is nowhere in this vault, although nobody deleted them. Happens if a cloud folder
+ * goes back to an older file. An entry with a full history does not count, its old versions may have been trimmed.
+ */
+internal fun Vault.entriesMissingFrom(earlier: Vault): List<UUID> {
+    val tombstones = db.content.deletedObjects.map { it.id }.toSet()
+    val limit = db.content.meta.historyMaxItems
+    fun visit(folder: Group): List<UUID> = folder.groups.flatMap(::visit) + folder.entries.filter { old ->
+        val entry = entry(old.uuid) ?: return@filter old.uuid !in tombstones
+        val version = old.version()
+        val trimmed = limit >= 0 && entry.history.size >= limit && entry.version().modified > version.modified
+        !trimmed && entry.version() != version && entry.history.none { it.version() == version }
+    }.map { it.uuid }
+    return visit(earlier.root)
 }
 
 /** Where an entry or folder is. */
@@ -139,9 +158,10 @@ private class Merge(localVault: Vault, remoteVault: Vault, baseVault: Vault?) {
         val theyBuiltOnMine = theirs.item.history.any { it.version() == myVersion }
         val iBuiltOnTheirs = mine.item.history.any { it.version() == theirVersion }
         val oneSided = oldVersion != null && (myVersion == oldVersion || theirVersion == oldVersion)
+        // The history comes first: a cloud folder can go back to an older file, and that must not look like an edit.
         val iWin = when {
-            oneSided -> theirVersion == oldVersion
             theyBuiltOnMine != iBuiltOnTheirs -> iBuiltOnTheirs
+            oneSided -> theirVersion == oldVersion
             else -> myVersion.modified >= theirVersion.modified
         }
         val winner = if (iWin) mine.item else theirs.item

@@ -5,6 +5,7 @@ import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 
 class PasswordGeneratorTest {
@@ -58,6 +59,7 @@ class PasswordGeneratorTest {
     }
 
     @Test fun wordListsAreComplete() {
+        assumeFalse("The project folder is only there on the PC", System.getProperty("java.vm.name") == "Dalvik")
         for (name in listOf("words_en", "words_de")) {
             val words = File("src/main/res/raw/$name.txt").readText().trimEnd('\n').split("\n")
             assertEquals(name, 7776, words.size)
