@@ -70,6 +70,9 @@ class Vault private constructor(
     /** An edited version of this vault. */
     internal fun with(db: KeePassDatabase): Vault = Vault(db, unknownElements, state)
 
+    /** The same vault without the warning about [unknownElements]. */
+    internal fun withoutWarning(): Vault = Vault(db, emptySet(), state)
+
     /** The same content as a state of its own, from which further edits start. */
     internal fun asState(unknownElements: Set<String> = this.unknownElements): Vault = Vault(db, unknownElements, null)
 }

@@ -1,0 +1,439 @@
+package eu.clearpass.app.session
+
+import eu.clearpass.app.merge.MergeNotice
+import eu.clearpass.app.settings.SettingsStore
+import eu.clearpass.app.settings.VaultLocation
+import eu.clearpass.app.store.FileMatch
+import eu.clearpass.app.store.FileNotEmptyException
+import eu.clearpass.app.store.KeepReason
+import eu.clearpass.app.store.Opened
+import eu.clearpass.app.store.SaveResult
+import eu.clearpass.app.store.VaultStore
+import eu.clearpass.app.vault.EntryDraft
+import eu.clearpass.app.vault.KdfTuning
+import eu.clearpass.app.vault.Vault
+import eu.clearpass.app.vault.VaultCodec
+import eu.clearpass.app.vault.VaultException
+import eu.clearpass.app.vault.addEntry
+import eu.clearpass.app.vault.editEntry
+import eu.clearpass.app.vault.toDraft
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Holds the open vault and is the only one to use [VaultStore]. Edits are visible at once and saved in the background.
+ * All calls on the thread of [scope]; the slow work happens elsewhere.
+ */
+class VaultSession(
+    private val scope: CoroutineScope, private val settings: SettingsStore, private val clock: Clock, private val bootCount: Int,
+    private val places: VaultPlaces,
+) {
+    private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
+    val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    private val _editor = MutableStateFlow<EntryEditor?>(null)
+    val editor: StateFlow<EntryEditor?> = _editor.asStateFlow()
+
+    /** For everything that opens, closes or replaces the vault. */
+    private val mutex = Mutex()
+    private var store: VaultStore? = null
+    private var vaultName = ""
+
+    private var saving: Job? = null
+    private var closing: Job? = null
+    private var saveAgain = false
+    private var replaceUnreadable = false
+
+    /** The vault that needs no further attempt to save. Anything else in [state] still has to go to the store. */
+    private var settled: Vault? = null
+
+    /** The user agreed to lose what clearpass does not know. Until locking. */
+    private var lossAccepted = false
+
+    /** What to go back to if the user does not agree. Only set if nothing but the question itself is open. */
+    private var syncBeforeQuestion: SyncState? = null
+
+    private var opening = false
+    private var lockAfterOpening = false
+
+    // What the user should hear about after the next unlock.
+    private var laterNotices = emptyList<MergeNotice>()
+    private var draftWasSaved = false
+
+    init {
+        scope.launch {
+            val location = settings.data.first().location
+            if (_state.value == SessionState.Loading) {
+                vaultName = location?.name.orEmpty()
+                _state.value = if (location == null) SessionState.NoVault else SessionState.Locked(location.name)
+            }
+        }
+    }
+
+    // Opening
+
+    suspend fun create(location: VaultLocation, masterPassword: String, rounds: Long): UnlockResult = add(location) { store ->
+        val vault = VaultCodec.create(location.name.removeSuffix(".kdbx"), VaultCodec.credentials(masterPassword), KdfTuning.newParameters(rounds))
+        val result = store.create(vault)
+        settled = result.vault
+        show(result.vault, syncAfter(result, store), emptyList())
+    }
+
+    /** Stores the location only after success. */
+    suspend fun connect(location: VaultLocation, masterPassword: String): UnlockResult = add(location) { store -> show(store.open(masterPassword), store) }
+
+    private suspend fun add(location: VaultLocation, open: suspend (VaultStore) -> Unit): UnlockResult = whileOpening {
+        check(_state.value !is SessionState.Open && settings.data.first().location == null) { "Disconnect the other vault first" }
+        val store = places.store(location)
+        val before = _state.value
+        vaultName = location.name
+        val result = attempt(store) { open(store) }
+        if (result == UnlockResult.Ok) {
+            this.store = store
+            settings.update {
+                it.copy(location = location, lastPasswordUnlock = clock.instant(), lastPasswordBoot = bootCount, sealedPassword = null, fasterUnlockDeclined = false)
+            }
+        } else {
+            _state.value = before
+            places.deleteCopies(location)
+        }
+        result
+    }
+
+    suspend fun unlock(masterPassword: String, byFingerprint: Boolean = false): UnlockResult = whileOpening {
+        if (_state.value !is SessionState.Locked) return@whileOpening UnlockResult.Ok
+        val store = store ?: places.store(checkNotNull(settings.data.first().location)).also { store = it }
+        attempt(store) { show(store.open(masterPassword), store) }.also { result ->
+            if (result == UnlockResult.Ok && !byFingerprint) {
+                settings.update { it.copy(lastPasswordUnlock = clock.instant(), lastPasswordBoot = bootCount) }
+            }
+        }
+    }
+
+    /** Runs to the end even if the screen that asked is gone. */
+    private suspend fun whileOpening(block: suspend () -> UnlockResult): UnlockResult = withContext(NonCancellable) {
+        closing?.join()
+        mutex.withLock {
+            opening = true
+            try {
+                block()
+            } finally {
+                opening = false
+                if (lockAfterOpening) {
+                    lockAfterOpening = false
+                    lock()
+                }
+            }
+        }
+    }
+
+    private suspend fun attempt(store: VaultStore, open: suspend () -> Unit): UnlockResult = try {
+        open()
+        UnlockResult.Ok
+    } catch (e: VaultException) {
+        UnlockResult.Failed(e.error)
+    } catch (_: FileNotEmptyException) {
+        UnlockResult.FileNotEmpty
+    } catch (_: IOException) {
+        UnlockResult.Unreachable(store.fileAccessLost)
+    }
+
+    private fun show(opened: Opened, store: VaultStore) {
+        val sync = when {
+            opened.needsSave -> SyncState.Saving
+            opened.offline -> SyncState.FromDevice(store.fileAccessLost, opened.fileUnreadable)
+            else -> SyncState.InFile
+        }
+        settled = opened.vault.takeIf { !opened.needsSave }
+        show(opened.vault, sync, opened.notices, opened.pendingNeedsOldPassword)
+        if (opened.needsSave) requestSave(store)
+    }
+
+    private fun show(vault: Vault, sync: SyncState, notices: List<MergeNotice>, needsOldPassword: Boolean = false) {
+        lossAccepted = false
+        syncBeforeQuestion = null
+        _state.value = SessionState.Open(vault, vaultName, sync, (laterNotices + notices).distinct(), needsOldPassword, draftWasSaved)
+        laterNotices = emptyList()
+        draftWasSaved = false
+    }
+
+    // Editing
+
+    /** Visible at once, saved in the background. False if the user has to decide something first, see [SessionState.Open]. */
+    fun edit(change: Vault.(now: Instant) -> Vault): Boolean {
+        if (!mayEdit()) return false
+        val open = _state.value as SessionState.Open
+        val changed = open.vault.change(clock.instant())
+        if (changed !== open.vault) {
+            _state.value = open.copy(vault = changed, sync = SyncState.Saving)
+            requestSave()
+        }
+        return true
+    }
+
+    /** False like [edit]. */
+    fun startEditor(entryId: UUID?, folderId: UUID): Boolean {
+        if (!mayEdit()) return false
+        val vault = (_state.value as SessionState.Open).vault
+        val original = entryId?.let { vault.entry(it)?.toDraft() ?: return false } ?: EntryDraft("", "", "", "", "")
+        _editor.value = EntryEditor(entryId, folderId, original, original)
+        return true
+    }
+
+    fun changeDraft(draft: EntryDraft) {
+        _editor.value = _editor.value?.copy(draft = draft)
+    }
+
+    fun saveEditor() {
+        val editor = _editor.value ?: return
+        if (edit { now -> with(editor, now) }) _editor.value = null
+    }
+
+    fun dropEditor() {
+        _editor.value = null
+    }
+
+    private fun mayEdit(): Boolean {
+        val open = _state.value as? SessionState.Open ?: return false
+        if (open.needsOldPassword) return false
+        if (open.vault.unknownElements.isEmpty() || lossAccepted) return true
+        val question = SyncState.Waiting(KeepReason.UNKNOWN_DATA, accessLost = false)
+        if (open.sync != question) {
+            syncBeforeQuestion = open.sync
+            _state.value = open.copy(sync = question)
+        }
+        return false
+    }
+
+    /** Writes only what the user changed: a merge can have changed the rest of the entry meanwhile. */
+    private fun Vault.with(editor: EntryEditor, now: Instant): Vault {
+        val (id, folderId, original, draft) = editor
+        if (draft == original) return this
+        val current = id?.let { entry(it) }?.toDraft()
+        if (id == null || current == null) return addEntry(folder(folderId)?.uuid ?: root.uuid, draft, now).first
+        fun pick(field: EntryDraft.() -> String) = if (draft.field() == original.field()) current.field() else draft.field()
+        return editEntry(id, EntryDraft(pick { title }, pick { userName }, pick { password }, pick { url }, pick { notes }), now)
+    }
+
+    // Saving
+
+    private fun requestSave(store: VaultStore? = this.store) {
+        saveAgain = true
+        if (saving?.isActive == true || store == null) return
+        saving = scope.launch { while (saveAgain) save(store) }
+    }
+
+    private suspend fun save(store: VaultStore) {
+        saveAgain = false
+        val open = _state.value as? SessionState.Open ?: return
+        val replace = replaceUnreadable
+        replaceUnreadable = false
+        _state.value = open.copy(sync = SyncState.Saving)
+        val result = try {
+            if (replace) store.replaceUnreadableFile(open.vault, lossAccepted) else store.save(open.vault, lossAccepted)
+        } catch (_: IOException) {
+            _state.value = (_state.value as? SessionState.Open ?: return).copy(sync = SyncState.NotStored)
+            return
+        }
+        adopt(open, result, store)
+    }
+
+    /** Continues with [result] of saving [before], unless the vault was edited meanwhile. Then the edits are saved next. */
+    private fun adopt(before: SessionState.Open, result: SaveResult, store: VaultStore) {
+        val nothingWasWaiting = before.vault === settled
+        settled = before.vault
+        val notices = (result as? SaveResult.Saved)?.notices.orEmpty()
+        val now = _state.value as? SessionState.Open
+        if (now == null) {
+            laterNotices = laterNotices + notices
+            return
+        }
+        var sync = syncAfter(result, store)
+        // Trying again without having changed anything does not leave anything waiting.
+        if (before.sync is SyncState.FromDevice && nothingWasWaiting && sync is SyncState.Waiting && sync.reason == KeepReason.UNREACHABLE) {
+            sync = SyncState.FromDevice(sync.accessLost, before.sync.fileUnreadable)
+        }
+        if ((result as? SaveResult.KeptOnDevice)?.reason == KeepReason.UNKNOWN_DATA) {
+            lossAccepted = false
+            syncBeforeQuestion = null
+        }
+        val edited = now.vault !== before.vault
+        if (!edited) settled = result.vault
+        _state.value = now.copy(
+            vault = if (edited) now.vault else result.vault, sync = if (edited || saveAgain) SyncState.Saving else sync,
+            notices = (now.notices + notices).distinct(),
+        )
+    }
+
+    private fun syncAfter(result: SaveResult, store: VaultStore): SyncState = when (result) {
+        is SaveResult.Saved -> SyncState.InFile
+        is SaveResult.KeptOnDevice -> SyncState.Waiting(result.reason, store.fileAccessLost)
+    }
+
+    /** Does nothing if everything is in the file. */
+    fun retrySave() {
+        val open = _state.value as? SessionState.Open ?: return
+        if (open.sync == SyncState.InFile || open.needsOldPassword || syncBeforeQuestion != null) return
+        requestSave()
+    }
+
+    fun acceptUnknownLoss() {
+        val open = _state.value as? SessionState.Open ?: return
+        lossAccepted = true
+        val before = syncBeforeQuestion
+        syncBeforeQuestion = null
+        if (before != null) _state.value = open.copy(sync = before) else requestSave()
+    }
+
+    /** The answer "change nothing" to the question about unknown data. */
+    fun keepUnknownData() {
+        val open = _state.value as? SessionState.Open ?: return
+        _state.value = open.copy(sync = syncBeforeQuestion ?: return)
+        syncBeforeQuestion = null
+    }
+
+    /** Only after the user agreed: changes made elsewhere may be in the file. */
+    fun replaceUnreadableFile() {
+        replaceUnreadable = true
+        requestSave()
+    }
+
+    // Master password and file
+
+    /** After [KeepReason.REMOTE_PASSWORD_CHANGED]. False if [password] does not open the file either. */
+    suspend fun useFilePassword(password: String): Boolean = exclusive { store, open ->
+        val result = store.saveWithNewPassword(open.vault, password, lossAccepted)
+        adopt(open, result, store)
+        if (result is SaveResult.Saved) settings.update { it.copy(sealedPassword = null) }
+        (result as? SaveResult.KeptOnDevice)?.reason != KeepReason.REMOTE_PASSWORD_CHANGED
+    }
+
+    suspend fun recoverPending(oldPassword: String): Boolean = exclusive { store, open ->
+        try {
+            show(store.recoverPending(open.vault, oldPassword), store)
+            true
+        } catch (_: VaultException) {
+            false
+        }
+    }
+
+    suspend fun discardPending() = exclusive { store, open ->
+        store.discardPending()
+        _state.value = open.copy(needsOldPassword = false)
+    }
+
+    /** Null if [current] is wrong. */
+    suspend fun changeMasterPassword(current: String, new: String): SaveResult? = exclusive { store, open ->
+        if (!store.checkPassword(current)) return@exclusive null
+        val result = store.changeMasterPassword(open.vault, new)
+        adopt(open, result, store)
+        if (result is SaveResult.Saved) settings.update { it.copy(sealedPassword = null) }
+        result
+    }
+
+    suspend fun checkPassword(masterPassword: String): Boolean = exclusive { store, _ -> store.checkPassword(masterPassword) }
+
+    /** Continues with another file if it holds the same vault. What is on the device stays where it is. */
+    suspend fun moveTo(location: VaultLocation, filePassword: String? = null): FileMatch = exclusive { store, _ ->
+        val old = checkNotNull(settings.data.first().location)
+        val match = store.moveTo(places.file(location), filePassword)
+        if (match == FileMatch.SAME) {
+            settings.update { it.copy(location = location.copy(dir = old.dir), sealedPassword = it.sealedPassword.takeIf { filePassword == null }) }
+            vaultName = location.name
+            (_state.value as? SessionState.Open)?.let { _state.value = it.copy(vaultName = location.name) }
+            if (old.uri != location.uri) places.release(old.uri)
+            requestSave()
+        } else if (old.uri != location.uri && match != FileMatch.UNREADABLE) {
+            // With UNREADABLE the next step is to ask for its password.
+            places.release(location.uri)
+        }
+        match
+    }
+
+    /** Forgets the vault: location, fingerprint and the copies on the device. Never touches the file. */
+    suspend fun disconnect() = withContext(NonCancellable) {
+        closing?.join()
+        mutex.withLock {
+            val location = settings.data.first().location ?: return@withLock
+            saveAgain = false
+            saving?.join()
+            store?.close()
+            store = null
+            settled = null
+            _editor.value = null
+            laterNotices = emptyList()
+            draftWasSaved = false
+            settings.update {
+                it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null)
+            }
+            places.deleteCopies(location)
+            places.release(location.uri)
+            _state.value = SessionState.NoVault
+        }
+    }
+
+    /** Waits for a running save, so that [block] and the background do not both continue from the same vault. */
+    private suspend fun <T> exclusive(block: suspend (VaultStore, SessionState.Open) -> T): T = withContext(NonCancellable) {
+        mutex.withLock {
+            saving?.join()
+            val open = checkNotNull(_state.value as? SessionState.Open) { "The vault is locked" }
+            block(checkNotNull(store), open)
+        }
+    }
+
+    // Closing
+
+    fun noticesSeen() {
+        val open = _state.value as? SessionState.Open ?: return
+        _state.value = open.copy(notices = emptyList(), draftWasSaved = false)
+    }
+
+    /** Takes effect at once. A changed draft is saved as if the user had tapped save, the rest happens in the background. */
+    fun lock() {
+        if (opening) {
+            lockAfterOpening = true
+            return
+        }
+        val open = _state.value as? SessionState.Open ?: return
+        val store = checkNotNull(store)
+        val editor = _editor.value
+        var vault = open.vault
+        if (editor != null && !open.needsOldPassword) vault = vault.with(editor, clock.instant())
+        val draftAdded = vault !== open.vault
+        // Without consent nothing may be dropped from the file. This only makes sure that the store keeps the changes on the device.
+        if (vault.unknownElements.isNotEmpty() && !lossAccepted) vault = if (vault === settled) vault else vault.withoutWarning()
+        val accepted = lossAccepted
+        _editor.value = null
+        _state.value = SessionState.Locked(vaultName)
+        closing = scope.launch(NonCancellable) {
+            mutex.withLock {
+                saveAgain = false
+                saving?.join()
+                if (vault !== settled && !open.needsOldPassword) {
+                    try {
+                        val result = store.save(vault, accepted)
+                        laterNotices = laterNotices + (result as? SaveResult.Saved)?.notices.orEmpty()
+                        draftWasSaved = draftAdded
+                    } catch (_: IOException) {
+                        // Nowhere left to store it. The user has seen NotStored if it was so before.
+                    }
+                }
+                settled = null
+                store.close()
+            }
+        }
+    }
+}
