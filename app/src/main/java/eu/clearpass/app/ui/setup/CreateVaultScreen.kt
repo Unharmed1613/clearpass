@@ -1,5 +1,6 @@
 package eu.clearpass.app.ui.setup
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +45,10 @@ fun CreateVaultScreen(services: Services, location: VaultLocation, onBack: () ->
             if (result == UnlockResult.Ok && useFingerprint) services.sealPassword(activity, text)
         }
     }
-    ClearScreen(stringResource(R.string.create_title), { if (!busy) onBack() }) {
+    // The file is still needed until the vault is created.
+    val back = { if (!busy) onBack() }
+    BackHandler(onBack = back)
+    ClearScreen(stringResource(R.string.create_title), back) {
         ScrollingContent {
             Text(stringResource(R.string.create_warning), color = LocalClearColors.current.heading)
             NewPasswordFields(password, stringResource(R.string.master_password))

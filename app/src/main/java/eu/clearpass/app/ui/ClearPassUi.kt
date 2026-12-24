@@ -63,7 +63,7 @@ fun ClearPassUi(services: Services) {
 @Composable
 private fun OpenVault(services: Services, settings: AppSettings, open: SessionState.Open) {
     val actions = remember { VaultActions(services) }
-    actions.pickFile = rememberOpenFile(services, actions::filePicked)
+    actions.openPicker = rememberOpenFile(services, actions::filePicked)
     val navigator = services.navigator
     val editor by services.session.editor.collectAsState()
     LaunchedEffect(open.vault, editor == null) { navigator.keepOnly { open.vault.has(it, editing = editor != null) } }

@@ -2,7 +2,7 @@
 
 A plain password manager for Android. Your passwords live in one encrypted file in the open KeePass format (KDBX), which you can also open on a computer with KeePassXC. No ads, no account, no server of our own.
 
-**Status:** in development, nothing to install yet. The vault core is done: opening, editing, merging and saving vaults, with tests. The app around it comes next.
+**Status:** in development, nothing to install yet. The vault core and the app around it are built: create or open a vault, manage entries and folders, lock, copy, unlock with a fingerprint. Filling in passwords, import and the release come next.
 
 Planned for version 1.0:
 

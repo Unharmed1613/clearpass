@@ -29,6 +29,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -507,6 +508,196 @@ class VaultSessionTest {
         assertTrue(call.await().exceptionOrNull() is LockedException)
         runCurrent()
         assertEquals("a1", inFile().entry(a)!!.secret)
+    }
+
+    @Test fun lockWhileRecoveringStaysLocked() = runTest {
+        val session = withOldPending()
+        val call = async(start = CoroutineStart.UNDISPATCHED) { runCatching { session.recoverPending(TestVaults.PASSWORD) } }
+        session.lock()
+        assertTrue(call.await().exceptionOrNull() is LockedException)
+        runCurrent()
+        assertTrue(session.state.value is SessionState.Locked)
+        // The changes are still there and are asked for again.
+        assertEquals(UnlockResult.Ok, session.unlock("neu"))
+        assertTrue(session.open.needsOldPassword)
+        assertTrue(session.recoverPending(TestVaults.PASSWORD))
+        runCurrent()
+        assertEquals("a1", inFile("neu").entry(a)!!.secret)
+    }
+
+    @Test fun lockWhileDiscardingStaysLocked() = runTest {
+        val session = withOldPending()
+        val call = async(start = CoroutineStart.UNDISPATCHED) { runCatching { session.discardPending() } }
+        session.lock()
+        call.await()
+        runCurrent()
+        assertTrue(session.state.value is SessionState.Locked)
+        assertEquals(UnlockResult.Ok, session.unlock("neu"))
+        assertFalse(session.open.needsOldPassword)
+    }
+
+    @Test fun oldPendingComesBeforeEverythingElse() = runTest {
+        val session = withOldPending()
+        files["content://2"] = FakeVaultFile(file.content)
+        val place = VaultLocation("content://2", "Neu.kdbx", "zwei")
+        assertTrue(runCatching { session.moveTo(place) }.exceptionOrNull() is OldPasswordFirstException)
+        assertTrue(runCatching { session.changeMasterPassword("neu", "neuer") }.exceptionOrNull() is OldPasswordFirstException)
+        session.discardPending()
+        session.discardPending()
+        assertFalse(session.open.needsOldPassword)
+    }
+
+    @Test fun retryWithoutChangesLeavesNothingWaiting() = runTest {
+        opened()
+        file.offline = true
+        val session = session()
+        session.unlock(TestVaults.PASSWORD)
+        session.retrySave()
+        runCurrent()
+        session.lock()
+        runCurrent()
+        // Now the master password is changed on the computer. Nothing of ours is waiting, so nothing is asked.
+        file.offline = false
+        onComputer { withMasterPassword("neu", clock.now) }
+        assertEquals(UnlockResult.Ok, session.unlock("neu"))
+        assertFalse(session.open.needsOldPassword)
+    }
+
+    @Test fun retryWithoutChangesTakesOverTheFile() = runTest {
+        opened()
+        file.offline = true
+        val session = session()
+        session.unlock(TestVaults.PASSWORD)
+        file.offline = false
+        onComputer { editEntry(a, entry(a)!!.toDraft().copy(password = "pc"), t0.plusSeconds(90)) }
+        val writes = file.writes
+        session.retrySave()
+        runCurrent()
+        assertEquals(SyncState.InFile, session.open.sync)
+        assertEquals("pc", session.secret())
+        assertEquals(writes, file.writes)
+    }
+
+    @Test fun retryDoesNotAskAboutUnknownData() = runTest {
+        file.content = TestVaults.bytes("unknown-xml")
+        opened()
+        file.offline = true
+        val session = session()
+        session.unlock(TestVaults.PASSWORD)
+        session.retrySave()
+        runCurrent()
+        assertEquals(SyncState.FromDevice(accessLost = false, fileUnreadable = false), session.open.sync)
+        file.offline = false
+        session.retrySave()
+        runCurrent()
+        assertEquals(SyncState.InFile, session.open.sync)
+        assertTrue(session.open.vault.unknownElements.isNotEmpty())
+    }
+
+    // Leaving the app with an open editor
+
+    @Test fun draftIsKeptWhenTheAppIsKilled() = runTest {
+        val session = opened()
+        session.startEditor(a, session.open.vault.root.uuid)
+        session.typeDraft { copy(password = "erzeugt") }
+        session.keepDraft()
+        runCurrent()
+        assertEquals("erzeugt", session.editor.value?.draft?.password)
+        // A new process.
+        val next = session()
+        next.unlock(TestVaults.PASSWORD)
+        assertEquals("erzeugt", next.secret())
+    }
+
+    @Test fun keptDraftCanStillBeDiscarded() = runTest {
+        val session = opened()
+        session.startEditor(a, session.open.vault.root.uuid)
+        session.typeDraft { copy(password = "erzeugt") }
+        session.keepDraft()
+        session.keepDraft()
+        session.dropEditor()
+        runCurrent()
+        assertEquals("a0", inFile().entry(a)!!.secret)
+        assertEquals(listOf("a0", "erzeugt"), inFile().entry(a)!!.history.map { it.secret })
+    }
+
+    @Test fun keptNewEntryIsNotDoubledAndCanBeDiscarded() = runTest {
+        val session = opened()
+        session.startEditor(null, session.open.vault.root.uuid)
+        session.typeDraft { copy(title = "Neu") }
+        session.keepDraft()
+        session.typeDraft { copy(password = "p") }
+        session.keepDraft()
+        session.saveEditor()
+        runCurrent()
+        assertEquals(listOf("p"), inFile().allEntries().filter { it.title == "Neu" }.map { it.secret })
+        session.startEditor(null, session.open.vault.root.uuid)
+        session.typeDraft { copy(title = "Doch nicht") }
+        session.keepDraft()
+        session.dropEditor()
+        runCurrent()
+        assertTrue(inFile().allEntries().none { it.title == "Doch nicht" })
+    }
+
+    @Test fun lockingAfterKeepingSaysThatItSaved() = runTest {
+        val session = opened()
+        session.startEditor(a, session.open.vault.root.uuid)
+        session.typeDraft { copy(password = "erzeugt") }
+        session.keepDraft()
+        runCurrent()
+        session.lock()
+        session.unlock(TestVaults.PASSWORD)
+        assertTrue(session.open.draftWasSaved)
+        assertEquals("erzeugt", session.secret())
+    }
+
+    // Full device
+
+    @Test fun unlocksEvenIfSettingsCannotBeStored() = runTest {
+        opened()
+        val session = session()
+        settings.full = true
+        assertEquals(UnlockResult.Ok, session.unlock(TestVaults.PASSWORD))
+        assertEquals("a0", session.secret())
+    }
+
+    @Test fun connectNeedsToRememberTheFile() = runTest {
+        val session = session()
+        settings.full = true
+        assertEquals(UnlockResult.NotStored, session.connect(location, TestVaults.PASSWORD))
+        assertEquals(SessionState.NoVault, session.state.value)
+        settings.full = false
+        assertEquals(UnlockResult.Ok, session.connect(location, TestVaults.PASSWORD))
+    }
+
+    @Test fun connectingTwiceIsHarmless() = runTest {
+        val session = opened()
+        assertEquals(UnlockResult.Ok, session.connect(location, TestVaults.PASSWORD))
+        assertEquals("a0", session.secret())
+    }
+
+    @Test fun lockWhileDisconnectingIsHarmless() = runTest {
+        val session = opened()
+        session.set("a1")
+        val call = async(start = CoroutineStart.UNDISPATCHED) { session.disconnect() }
+        session.lock()
+        call.await()
+        runCurrent()
+        assertEquals(SessionState.NoVault, session.state.value)
+        assertEquals("a1", inFile().entry(a)!!.secret)
+    }
+
+    @Test fun disconnectSavesAnEditMadeDuringASave() = runTest {
+        val session = opened()
+        val go = CompletableDeferred<Unit>()
+        file.beforeWrite = { go.await() }
+        session.set("a1")
+        runCurrent()
+        session.set("a2")
+        val call = async(start = CoroutineStart.UNDISPATCHED) { session.disconnect() }
+        go.complete(Unit)
+        call.await()
+        assertEquals("a2", inFile().entry(a)!!.secret)
     }
 
     @Test fun disconnectLeavesFileAlone() = runTest {

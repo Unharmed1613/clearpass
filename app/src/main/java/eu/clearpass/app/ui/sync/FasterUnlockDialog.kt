@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import eu.clearpass.app.R
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.settings.AppSettings
+import eu.clearpass.app.settings.tryUpdate
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ConfirmDialog
 import eu.clearpass.app.vault.KdfTuning
@@ -41,7 +42,7 @@ fun FasterUnlockDialog(actions: VaultActions, settings: AppSettings, open: Sessi
         },
         onDismiss = {
             slowMillis = null
-            services.scope.launch { services.settings.update { it.copy(fasterUnlockDeclined = true) } }
+            services.scope.launch { services.settings.tryUpdate { it.copy(fasterUnlockDeclined = true) } }
         },
         title = stringResource(R.string.faster_title), dismiss = stringResource(R.string.faster_no),
     )

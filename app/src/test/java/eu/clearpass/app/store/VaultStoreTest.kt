@@ -537,6 +537,18 @@ class VaultStoreTest {
 
     // Creating a vault
 
+    /** Even without any space left the passwords must be readable. */
+    @Test fun opensOnAFullDevice() = test {
+        store.open()
+        // Nothing can be written there any more.
+        assertTrue(File(folder.root, "vault/base.kdbx.tmp").mkdir())
+        assertEquals("a0", restarted().open().vault.entry(a)!!.secret)
+        onComputer { set(a, "pc") }
+        val opened = restarted().open()
+        assertFalse(opened.offline)
+        assertEquals("pc", opened.vault.entry(a)!!.secret)
+    }
+
     @Test fun createWritesAndOpensAgain() = test {
         file.content = ByteArray(0)
         val saved = store.create(initial).saved()

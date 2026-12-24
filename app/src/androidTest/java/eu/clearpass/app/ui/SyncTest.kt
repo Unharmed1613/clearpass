@@ -141,15 +141,40 @@ class SyncTest : UiTest() {
         assertArrayEquals(before, file.content)
     }
 
-    @Test fun oldPasswordIsAskedFor() {
-        file.content = VaultCodec.encode(TestVaults.empty())
-        onMain { session.connect(location, TestVaults.PASSWORD) }
-        file.offline = true
-        add()
-        awaitSync(SyncState.Waiting(KeepReason.UNREACHABLE, false))
-        file.offline = false
+    @Test fun oldPasswordQuestionComesBackInsteadOfTheFilePicker() {
+        lockedWithOldPending()
+        show()
+        tap(R.string.old_password_later)
+        onMain { services.navigator.open(Screen.Settings) }
+        await { isShown(R.string.old_password_banner) }
+        scrollAndTap(R.string.sync_reselect)
+        awaitText(R.string.old_password_text)
+        assertEquals(0, picks)
+        tap(R.string.old_password_later)
+        onMain { services.navigator.open(Screen.ChangePassword) }
+        type(R.string.change_current, "neu")
+        type(R.string.change_new, "ein neues Passwort")
+        type(R.string.password_repeat, "ein neues Passwort")
+        scrollAndTap(R.string.change_button)
+        awaitText(R.string.old_password_text)
+    }
+
+    @Test fun cancellingTheFilePasswordKeepsAccess() {
+        showOpen(TestVaults.empty())
         file.content = VaultCodec.encode(inFile().withMasterPassword("neu", Instant.now()))
-        onMain { session.lock(); session.unlock("neu") }
+        add()
+        awaitText(R.string.sync_password_changed)
+        pick = Uri.parse(location.uri)
+        onMain { services.navigator.open(Screen.Settings) }
+        scrollAndTap(R.string.sync_reselect)
+        awaitText(R.string.file_password)
+        tap(R.string.cancel)
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), released)
+    }
+
+    @Test fun oldPasswordIsAskedFor() {
+        lockedWithOldPending()
         show()
         awaitText(R.string.old_password_text)
         type(R.string.old_password, "falsch")
@@ -160,6 +185,18 @@ class SyncTest : UiTest() {
         await { file.writes > 0 && inFile("neu").allEntries().size == 1 }
         awaitSync(SyncState.InFile)
         assertFalse(open.needsOldPassword)
+    }
+
+    /** Opened with the new password while changes are still protected with the old one. */
+    private fun lockedWithOldPending() {
+        file.content = VaultCodec.encode(TestVaults.empty())
+        onMain { session.connect(location, TestVaults.PASSWORD) }
+        file.offline = true
+        add()
+        awaitSync(SyncState.Waiting(KeepReason.UNREACHABLE, false))
+        file.offline = false
+        file.content = VaultCodec.encode(inFile().withMasterPassword("neu", Instant.now()))
+        onMain { session.lock(); session.unlock("neu") }
     }
 
     private fun slowVault() = VaultCodec.create("Test", TestVaults.credentials, KdfTuning.newParameters(12))

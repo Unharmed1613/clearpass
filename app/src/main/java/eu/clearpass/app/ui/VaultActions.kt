@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import eu.clearpass.app.R
 import eu.clearpass.app.session.LockedException
+import eu.clearpass.app.session.OldPasswordFirstException
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.settings.VaultLocation
 import eu.clearpass.app.store.FileMatch
@@ -16,6 +17,7 @@ import eu.clearpass.app.vault.Vault
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A dialog about the vault file that the user opened with a button. */
@@ -43,7 +45,11 @@ class VaultActions(val services: Services) {
     private var waiting: (() -> Boolean)? = null
 
     /** Opens the file picker. Set by the screen, which owns the connection to it. */
-    var pickFile: () -> Unit = {}
+    var openPicker: () -> Unit = {}
+
+    fun pickFile() {
+        if ((session.state.value as? SessionState.Open)?.needsOldPassword == true) askOldPassword = true else openPicker()
+    }
 
     fun edit(then: () -> Unit = {}, change: Vault.(now: Instant) -> Vault) = attempt { session.edit(change).also { if (it) then() } }
 
@@ -119,13 +125,19 @@ class VaultActions(val services: Services) {
     /** The user does not know the password of the picked file. */
     fun dropPicked(picked: VaultLocation) {
         fileDialog = null
-        services.scope.launch { services.files.release(picked.uri) }
+        services.scope.launch {
+            // It can be the same file as before.
+            if (services.settings.data.first().location?.uri != picked.uri) services.files.release(picked.uri)
+        }
     }
 
     /** [block] returns the text for what went wrong, or null. Locking meanwhile ends it quietly. */
     suspend fun whileOpen(block: suspend () -> Int?): Int? = try {
         block()
     } catch (_: LockedException) {
+        null
+    } catch (_: OldPasswordFirstException) {
+        askOldPassword = true
         null
     } catch (_: IOException) {
         R.string.sync_not_stored

@@ -3,6 +3,7 @@ package eu.clearpass.app.session
 import eu.clearpass.app.merge.MergeNotice
 import eu.clearpass.app.settings.SettingsStore
 import eu.clearpass.app.settings.VaultLocation
+import eu.clearpass.app.settings.tryUpdate
 import eu.clearpass.app.store.FileMatch
 import eu.clearpass.app.store.FileNotEmptyException
 import eu.clearpass.app.store.KeepReason
@@ -15,6 +16,7 @@ import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.VaultCodec
 import eu.clearpass.app.vault.VaultException
 import eu.clearpass.app.vault.addEntry
+import eu.clearpass.app.vault.deleteEntryForever
 import eu.clearpass.app.vault.editEntry
 import eu.clearpass.app.vault.toDraft
 import java.io.IOException
@@ -96,17 +98,25 @@ class VaultSession(
     suspend fun connect(location: VaultLocation, masterPassword: String): UnlockResult = add(location) { store -> show(store.open(masterPassword), store) }
 
     private suspend fun add(location: VaultLocation, open: suspend (VaultStore) -> Unit): UnlockResult = whileOpening {
-        check(_state.value !is SessionState.Open && settings.data.first().location == null) { "Disconnect the other vault first" }
+        // Asked twice, for example after the screen was rebuilt meanwhile.
+        if (_state.value is SessionState.Open || settings.data.first().location != null) return@whileOpening UnlockResult.Ok
         val store = places.store(location)
         val before = _state.value
         vaultName = location.name
-        val result = attempt(store) { open(store) }
+        var result = attempt(store) { open(store) }
         if (result == UnlockResult.Ok) {
-            this.store = store
-            settings.update {
+            val remembered = settings.tryUpdate {
                 it.copy(location = location, lastPasswordUnlock = clock.instant(), lastPasswordBoot = bootCount, sealedPassword = null, fasterUnlockDeclined = false)
             }
+            if (!remembered) result = UnlockResult.NotStored
+        }
+        if (result == UnlockResult.Ok) {
+            this.store = store
         } else {
+            saveAgain = false
+            saving?.join()
+            store.close()
+            settled = null
             _state.value = before
             places.deleteCopies(location)
         }
@@ -118,7 +128,7 @@ class VaultSession(
         val store = store ?: places.store(checkNotNull(settings.data.first().location)).also { store = it }
         attempt(store) { show(store.open(masterPassword), store) }.also { result ->
             if (result == UnlockResult.Ok && !byFingerprint) {
-                settings.update { it.copy(lastPasswordUnlock = clock.instant(), lastPasswordBoot = bootCount) }
+                settings.tryUpdate { it.copy(lastPasswordUnlock = clock.instant(), lastPasswordBoot = bootCount) }
             }
         }
     }
@@ -199,11 +209,32 @@ class VaultSession(
 
     fun saveEditor() {
         val editor = _editor.value ?: return
-        if (edit { now -> with(editor, now) }) _editor.value = null
+        if (edit { now -> with(editor, now).first }) _editor.value = null
     }
 
+    /** Call when the app goes to the background: Android can end it there at any time. The editor stays open and can still be discarded. */
+    fun keepDraft() {
+        val editor = _editor.value ?: return
+        if (editor.draft == editor.kept) return
+        var id: UUID? = null
+        if (edit { now -> with(editor, now).also { id = it.second }.first }) _editor.value = editor.copy(kept = editor.draft, keptId = id)
+    }
+
+    /** Takes back what [keepDraft] wrote, except where something else changed it since. */
     fun dropEditor() {
+        val editor = _editor.value ?: return
         _editor.value = null
+        if (editor.kept == editor.original) return
+        edit { now ->
+            val id = editor.keptId ?: return@edit this
+            val current = entry(id)?.toDraft() ?: return@edit this
+            fun pick(field: EntryDraft.() -> String) = if (current.field() == editor.kept.field()) editor.original.field() else current.field()
+            when {
+                editor.entryId != null -> editEntry(id, EntryDraft(pick { title }, pick { userName }, pick { password }, pick { url }, pick { notes }), now)
+                current == editor.kept -> deleteEntryForever(id, now)
+                else -> this
+            }
+        }
     }
 
     private fun mayEdit(): Boolean {
@@ -219,13 +250,15 @@ class VaultSession(
     }
 
     /** Writes only what the user changed: a merge can have changed the rest of the entry meanwhile. */
-    private fun Vault.with(editor: EntryEditor, now: Instant): Vault {
-        val (id, folderId, original, draft) = editor
-        if (draft == original) return this
+    private fun Vault.with(editor: EntryEditor, now: Instant): Pair<Vault, UUID?> {
+        val id = editor.keptId
+        val draft = editor.draft
+        val kept = editor.kept
+        if (draft == kept) return this to id
         val current = id?.let { entry(it) }?.toDraft()
-        if (id == null || current == null) return addEntry(folder(folderId)?.uuid ?: root.uuid, draft, now).first
-        fun pick(field: EntryDraft.() -> String) = if (draft.field() == original.field()) current.field() else draft.field()
-        return editEntry(id, EntryDraft(pick { title }, pick { userName }, pick { password }, pick { url }, pick { notes }), now)
+        if (id == null || current == null) return addEntry(folder(editor.folderId)?.uuid ?: root.uuid, draft, now)
+        fun pick(field: EntryDraft.() -> String) = if (draft.field() == kept.field()) current.field() else draft.field()
+        return editEntry(id, EntryDraft(pick { title }, pick { userName }, pick { password }, pick { url }, pick { notes }), now) to id
     }
 
     // Saving
@@ -263,8 +296,12 @@ class VaultSession(
         }
         var sync = syncAfter(result, store)
         // Trying again without having changed anything does not leave anything waiting.
-        if (before.sync is SyncState.FromDevice && nothingWasWaiting && sync is SyncState.Waiting && sync.reason == KeepReason.UNREACHABLE) {
-            sync = SyncState.FromDevice(sync.accessLost, before.sync.fileUnreadable)
+        if (before.sync is SyncState.FromDevice && nothingWasWaiting && sync is SyncState.Waiting) {
+            when (sync.reason) {
+                KeepReason.UNREACHABLE -> sync = SyncState.FromDevice(sync.accessLost, before.sync.fileUnreadable)
+                KeepReason.REMOTE_PASSWORD_CHANGED, KeepReason.REMOTE_DAMAGED -> sync = SyncState.FromDevice(accessLost = false, fileUnreadable = true)
+                else -> Unit
+            }
         }
         if ((result as? SaveResult.KeptOnDevice)?.reason == KeepReason.UNKNOWN_DATA) {
             lossAccepted = false
@@ -315,39 +352,47 @@ class VaultSession(
 
     /** After [KeepReason.REMOTE_PASSWORD_CHANGED]. False if [password] does not open the file either. */
     suspend fun useFilePassword(password: String): Boolean = exclusive { store, open ->
+        requireNoOldPassword(open)
         val result = store.saveWithNewPassword(open.vault, password, lossAccepted)
         adopt(open, result, store)
-        if (result is SaveResult.Saved) settings.update { it.copy(sealedPassword = null) }
+        if (result is SaveResult.Saved) settings.tryUpdate { it.copy(sealedPassword = null) }
         (result as? SaveResult.KeptOnDevice)?.reason != KeepReason.REMOTE_PASSWORD_CHANGED
     }
 
     suspend fun recoverPending(oldPassword: String): Boolean = exclusive { store, open ->
-        try {
-            show(store.recoverPending(open.vault, oldPassword), store)
-            true
+        if (!open.needsOldPassword) return@exclusive true
+        val recovered = try {
+            store.recoverPending(open.vault, oldPassword)
         } catch (_: VaultException) {
-            false
+            return@exclusive false
         }
+        // Locked meanwhile: the changes stay on the device as they were and are asked for again.
+        if (_state.value !is SessionState.Open) throw LockedException()
+        show(recovered, store)
+        true
     }
 
     suspend fun discardPending() = exclusive { store, open ->
+        if (!open.needsOldPassword) return@exclusive
         store.discardPending()
-        _state.value = open.copy(needsOldPassword = false)
+        (_state.value as? SessionState.Open)?.let { _state.value = it.copy(needsOldPassword = false) }
     }
 
     /** Null if [current] is wrong. */
     suspend fun changeMasterPassword(current: String, new: String): SaveResult? = exclusive { store, open ->
+        requireNoOldPassword(open)
         if (!store.checkPassword(current)) return@exclusive null
         val result = store.changeMasterPassword(open.vault, new)
         adopt(open, result, store)
-        if (result is SaveResult.Saved) settings.update { it.copy(sealedPassword = null) }
+        if (result is SaveResult.Saved) settings.tryUpdate { it.copy(sealedPassword = null) }
         result
     }
 
     suspend fun checkPassword(masterPassword: String): Boolean = exclusive { store, _ -> store.checkPassword(masterPassword) }
 
     /** Continues with another file if it holds the same vault. What is on the device stays where it is. */
-    suspend fun moveTo(location: VaultLocation, filePassword: String? = null): FileMatch = exclusive { store, _ ->
+    suspend fun moveTo(location: VaultLocation, filePassword: String? = null): FileMatch = exclusive { store, open ->
+        requireNoOldPassword(open)
         val old = checkNotNull(settings.data.first().location)
         val match = store.moveTo(places.file(location), filePassword)
         if (match == FileMatch.SAME) {
@@ -363,22 +408,38 @@ class VaultSession(
         match
     }
 
-    /** Forgets the vault: location, fingerprint and the copies on the device. Never touches the file. */
+    private fun requireNoOldPassword(open: SessionState.Open) {
+        if (open.needsOldPassword) throw OldPasswordFirstException()
+    }
+
+    /** Forgets the vault: location, fingerprint and the copies on the device. Never touches the file. Throws [IOException] and changes nothing if the device is full. */
     suspend fun disconnect() = withContext(NonCancellable) {
+        // Locking can come in between, so this is what has to be in the file.
+        val last = _state.value as? SessionState.Open
+        val accepted = lossAccepted
         closing?.join()
         mutex.withLock {
             val location = settings.data.first().location ?: return@withLock
             saveAgain = false
             saving?.join()
+            val latest = (_state.value as? SessionState.Open ?: last)?.takeIf { !it.needsOldPassword }?.vault
+            if (latest != null && latest !== settled) {
+                try {
+                    store?.save(latest, accepted)
+                    settled = latest
+                } catch (_: IOException) {
+                    // As with every change that cannot be stored.
+                }
+            }
+            settings.update {
+                it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null)
+            }
             store?.close()
             store = null
             settled = null
             _editor.value = null
             laterNotices = emptyList()
             draftWasSaved = false
-            settings.update {
-                it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null)
-            }
             places.deleteCopies(location)
             places.release(location.uri)
             _state.value = SessionState.NoVault
@@ -411,8 +472,8 @@ class VaultSession(
         val store = checkNotNull(store)
         val editor = _editor.value
         var vault = open.vault
-        if (editor != null && !open.needsOldPassword) vault = vault.with(editor, clock.instant())
-        val draftAdded = vault !== open.vault
+        if (editor != null && !open.needsOldPassword) vault = vault.with(editor, clock.instant()).first
+        val draftAdded = editor != null && !open.needsOldPassword && editor.draft != editor.original
         // Without consent nothing may be dropped from the file. This only makes sure that the store keeps the changes on the device.
         if (vault.unknownElements.isNotEmpty() && !lossAccepted) vault = if (vault === settled) vault else vault.withoutWarning()
         val accepted = lossAccepted
@@ -422,7 +483,9 @@ class VaultSession(
             mutex.withLock {
                 saveAgain = false
                 saving?.join()
-                if (vault !== settled && !open.needsOldPassword) {
+                // Disconnected meanwhile. That saved everything first.
+                if (this@VaultSession.store !== store) return@withLock
+                if (vault === settled) draftWasSaved = draftAdded else if (!open.needsOldPassword) {
                     try {
                         val result = store.save(vault, accepted)
                         laterNotices = laterNotices + (result as? SaveResult.Saved)?.notices.orEmpty()

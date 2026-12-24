@@ -29,7 +29,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) app.autoLock.onHidden()
+        if (isChangingConfigurations) return
+        app.services.session.keepDraft()
+        app.autoLock.onHidden()
     }
 
     override fun onUserInteraction() = app.autoLock.onTouched()

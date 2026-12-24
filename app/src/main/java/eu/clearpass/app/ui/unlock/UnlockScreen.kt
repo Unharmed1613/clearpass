@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
@@ -40,6 +41,7 @@ import eu.clearpass.app.session.PasswordReason
 import eu.clearpass.app.session.UnlockResult
 import eu.clearpass.app.session.passwordNeeded
 import eu.clearpass.app.settings.AppSettings
+import eu.clearpass.app.settings.tryUpdate
 import eu.clearpass.app.ui.Services
 import eu.clearpass.app.ui.components.CheckRow
 import eu.clearpass.app.ui.components.ClearButton
@@ -56,7 +58,7 @@ import kotlinx.coroutines.launch
 /** Keeps the password for the next time, after the user confirmed it with a fingerprint. */
 suspend fun Services.sealPassword(activity: Activity?, password: String) {
     val sealed = fingerprint.seal(activity ?: return, password) ?: return
-    settings.update { if (it.location == null) it else it.copy(sealedPassword = sealed) }
+    settings.tryUpdate { if (it.location == null) it else it.copy(sealedPassword = sealed) }
 }
 
 /** Entering the master password, used for opening a file for the first time and for unlocking. */
@@ -91,7 +93,7 @@ class Unlocking(
                 return@launch
             }
             // The master password was changed elsewhere, so the kept one is of no use any more.
-            if (byFingerprint && result == UnlockResult.Failed(OpenError.WrongPasswordOrDamaged)) services.settings.update { it.copy(sealedPassword = null) }
+            if (byFingerprint && result == UnlockResult.Failed(OpenError.WrongPasswordOrDamaged)) services.settings.tryUpdate { it.copy(sealedPassword = null) }
             fail(result.errorText())
         }
     }
@@ -114,19 +116,23 @@ fun UnlockScreen(services: Services, settings: AppSettings, vaultName: String) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val screen = rememberCoroutineScope()
     val unlocking = rememberUnlocking(services) { password, byFingerprint -> services.session.unlock(password, byFingerprint) }
-    val available = remember(settings) { services.fingerprint.available }
-    val reason = remember(settings) { passwordNeeded(settings, services.clock.instant(), services.bootCount) }
+    // The screen can stay open for days in the background, so the rules are checked again each time.
+    var now by remember { mutableStateOf(services.clock.instant()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { now = services.clock.instant() }
+    val available = remember(settings, now) { services.fingerprint.available }
+    val reason = remember(settings, now) { passwordNeeded(settings, now, services.bootCount) }
     val sealed = settings.sealedPassword.takeIf { available && reason == null }
 
     suspend fun askForFingerprint() {
         if (unlocking.busy || activity == null || sealed == null) return
+        if (passwordNeeded(settings, services.clock.instant(), services.bootCount) != null) return
         when (val result = services.fingerprint.open(activity, sealed)) {
             is FingerprintResult.Password -> unlocking.start(result.value, byFingerprint = true)
             FingerprintResult.Cancelled -> Unit
             FingerprintResult.LockedOut -> unlocking.fail(R.string.error_fingerprint_locked)
             FingerprintResult.Invalidated -> {
                 unlocking.fail(R.string.error_fingerprint_changed)
-                services.settings.update { it.copy(sealedPassword = null) }
+                services.settings.tryUpdate { it.copy(sealedPassword = null) }
             }
         }
     }

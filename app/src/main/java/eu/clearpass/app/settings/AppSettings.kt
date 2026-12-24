@@ -1,5 +1,6 @@
 package eu.clearpass.app.settings
 
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -34,5 +35,15 @@ data class AppSettings(
 
 interface SettingsStore {
     val data: Flow<AppSettings>
+
+    /** Throws [IOException] if the device cannot store it. */
     suspend fun update(change: (AppSettings) -> AppSettings)
+}
+
+/** For settings that nothing else depends on. False if the device cannot store them, usually because it is full. */
+suspend fun SettingsStore.tryUpdate(change: (AppSettings) -> AppSettings): Boolean = try {
+    update(change)
+    true
+} catch (_: IOException) {
+    false
 }

@@ -43,13 +43,24 @@ sealed interface UnlockResult {
 
     /** A new vault only goes into an empty file. */
     data object FileNotEmpty : UnlockResult
+
+    /** The device is full, so clearpass cannot remember the file. */
+    data object NotStored : UnlockResult
 }
 
 /** The vault was locked before the call got its turn. Nothing happened. */
 class LockedException : IllegalStateException("The vault is locked")
 
-/** [entryId] null: a new entry in [folderId]. [original] tells whether anything changed. */
-data class EntryEditor(val entryId: UUID?, val folderId: UUID, val original: EntryDraft, val draft: EntryDraft)
+/** Changes wait for the old master password. Recover or discard them first. Nothing happened. */
+class OldPasswordFirstException : IllegalStateException("Recover or discard the waiting changes first")
+
+/**
+ * [entryId] null: a new entry in [folderId]. [original] tells whether anything changed.
+ * [kept] is the draft as it already is in the vault since the user left the app, for a new entry as [keptId].
+ */
+data class EntryEditor(
+    val entryId: UUID?, val folderId: UUID, val original: EntryDraft, val draft: EntryDraft, val kept: EntryDraft = original, val keptId: UUID? = entryId,
+)
 
 /** Everything the session needs to know about where vaults are. */
 interface VaultPlaces {

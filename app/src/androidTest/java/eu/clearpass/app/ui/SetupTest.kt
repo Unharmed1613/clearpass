@@ -99,6 +99,21 @@ class SetupTest : UiTest() {
         assertEquals(0, picked.writes)
     }
 
+    @Test fun backWaitsUntilTheVaultIsCreated() {
+        startCreating()
+        val go = kotlinx.coroutines.CompletableDeferred<Unit>()
+        picked.beforeWrite = { go.await() }
+        field(R.string.master_password).performTextInput("ein langes Passwort")
+        field(R.string.password_repeat).performTextInput("ein langes Passwort")
+        scrollAndTap(R.string.create_understood)
+        compose.onNode(hasText(text(R.string.create_button)) and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+        goBack()
+        awaitText(R.string.create_title)
+        assertEquals(emptyList<String>(), released)
+        go.complete(Unit)
+        await { session.state.value is SessionState.Open }
+    }
+
     @Test fun createLeavesFileWithContentAlone() {
         picked.content = byteArrayOf(1, 2, 3)
         startCreating()

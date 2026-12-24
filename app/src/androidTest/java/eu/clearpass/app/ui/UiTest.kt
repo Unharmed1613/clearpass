@@ -92,6 +92,7 @@ abstract class UiTest {
     /** What the user picks next in the file picker. Null: cancelled. */
     protected var pick: Uri? = null
     protected var picks = 0
+    protected val released = mutableListOf<String>()
 
     private val places = object : VaultPlaces {
         override fun store(location: VaultLocation) = VaultStore(file(location), storage(location), Clock.systemUTC())
@@ -109,7 +110,7 @@ abstract class UiTest {
             files = object : PickedFiles {
                 override suspend fun vault(uri: Uri) = VaultLocation(uri.toString(), "Neu.kdbx", "neu").takeIf { "nurlesen" !in uri.toString() }
                 override fun folder(uri: Uri) = true
-                override fun release(uri: String) = Unit
+                override fun release(uri: String) { released += uri }
             },
             clock = Clock.systemUTC(), bootCount = 1, copy = { text, sensitive -> copied += text to sensitive },
             backups = { storage(it).backups() }, saveBackup = { _: BackupCopy, _: Uri -> true },
@@ -172,6 +173,8 @@ abstract class UiTest {
     protected fun scrollAndTap(@StringRes id: Int) { awaitText(id); node(id).performScrollTo().performClick() }
     protected fun type(@StringRes label: Int, text: String) { awaitText(label); compose.onNode(hasText(text(label)) and androidx.compose.ui.test.hasSetTextAction()).performTextInput(text) }
     protected fun awaitSync(sync: SyncState) = await { (session.state.value as? SessionState.Open)?.sync == sync }
+
+    protected fun goBack() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
     @After fun stop() = scope.cancel()
 }

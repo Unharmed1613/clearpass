@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import eu.clearpass.app.R
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.settings.AppSettings
+import eu.clearpass.app.settings.tryUpdate
 import eu.clearpass.app.store.BackupCopy
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ActionRow
@@ -42,7 +43,7 @@ fun BackupsScreen(actions: VaultActions, settings: AppSettings, open: SessionSta
     }
     fun useFolder(uri: String?) = services.scope.launch {
         val before = settings.backupFolder
-        services.settings.update { it.copy(backupFolder = uri) }
+        services.settings.tryUpdate { it.copy(backupFolder = uri) }
         if (before != null && before != uri) services.files.release(before)
     }
     val saveAs = rememberCreateFile(services) { uri ->

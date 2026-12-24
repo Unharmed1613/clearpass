@@ -139,11 +139,20 @@ class VaultStore internal constructor(
         }
         if (pending == null || pending.contentEquals(bytes)) {
             restoreVanished(bytes, remote, credentials)?.let { return@exclusive it }
-            storage.base = bytes
-            storage.pending = null
+            rememberFile(bytes)
             opened(remote, base = remote, attempt = null)
         } else {
             openWithPending(bytes, remote, pending, credentials)
+        }
+    }
+
+    /** Without space on the device the vault opens all the same. The older state there stays valid for merging. */
+    private fun rememberFile(bytes: ByteArray) {
+        try {
+            if (!bytes.contentEquals(storage.base)) storage.base = bytes
+            storage.pending = null
+        } catch (_: IOException) {
+            // The next save tells the user if there is still no space.
         }
     }
 
@@ -165,8 +174,12 @@ class VaultStore internal constructor(
         }
         // From here on it is a change like any other that has not reached the file.
         val restored = VaultCodec.encode(merged.vault)
-        storage.pending = restored
-        storage.base = bytes
+        try {
+            storage.pending = restored
+            storage.base = bytes
+        } catch (_: IOException) {
+            // Saving tries it again.
+        }
         return opened(merged.vault, base = remote, attempt = restored, needsSave = true, notices = notices)
     }
 
@@ -227,6 +240,8 @@ class VaultStore internal constructor(
         val latest = checkNotNull(current) { "Open the vault first" }
         val fileKey = newCredentials ?: fileCredentials
         check(blockedBy == null) { "Recover or discard the waiting changes first" }
+        val nothingToSave = vault === latest && fileKey == null && !replaceUnreadable && storage.pending == null && storage.base != null
+        if (nothingToSave) refresh(latest)?.let { return it }
         if (vault.unknownElements.isNotEmpty() && !acceptUnknownLoss) return SaveResult.KeptOnDevice(vault, KeepReason.UNKNOWN_DATA)
 
         // Something else was saved since this vault was opened, for example by autofill.
@@ -436,6 +451,23 @@ class VaultStore internal constructor(
         file.read()
     } catch (_: IOException) {
         null
+    }
+
+    /** Reads the file again without having anything to save. Null if saved versions are missing in it, then they have to be merged back in. */
+    private suspend fun refresh(latest: Vault): SaveResult? {
+        val bytes = readFile() ?: return SaveResult.KeptOnDevice(latest, KeepReason.UNREACHABLE)
+        val known = storage.base
+        if (bytes.contentEquals(known)) return SaveResult.Saved(latest, heldNotices.toList()).also { heldNotices.clear() }
+        val remote = try {
+            VaultCodec.decode(bytes, latest.credentials)
+        } catch (e: VaultException) {
+            return SaveResult.KeptOnDevice(latest, if (e.error == OpenError.WrongPasswordOrDamaged) KeepReason.REMOTE_PASSWORD_CHANGED else KeepReason.REMOTE_DAMAGED)
+        }
+        if (remote.root.uuid != latest.root.uuid || remote.entriesMissingFrom(latest).isNotEmpty()) return null
+        rememberFile(bytes)
+        current = remote
+        base = remote
+        return SaveResult.Saved(remote, heldNotices.toList()).also { heldNotices.clear() }
     }
 
     /** Whether the file really has the new content afterwards. */

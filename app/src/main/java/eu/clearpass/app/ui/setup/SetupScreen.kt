@@ -1,6 +1,5 @@
 package eu.clearpass.app.ui.setup
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +67,6 @@ fun SetupScreen(services: Services) {
 
     val current = picked
     if (current != null) {
-        BackHandler { leave() }
         if (current.isNew) CreateVaultScreen(services, current.location, ::leave) else OpenVaultScreen(services, current.location, ::leave)
         return
     }
@@ -97,6 +95,7 @@ fun ErrorText(text: Int) =
 fun UnlockResult.errorText(): Int? = when (this) {
     UnlockResult.Ok -> null
     UnlockResult.FileNotEmpty -> R.string.error_not_empty
+    UnlockResult.NotStored -> R.string.sync_not_stored
     is UnlockResult.Unreachable -> if (accessLost) R.string.sync_access_lost else R.string.error_unreachable
     is UnlockResult.Failed -> when (error) {
         OpenError.WrongPasswordOrDamaged -> R.string.error_password

@@ -22,6 +22,8 @@ import eu.clearpass.app.R
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.session.SyncState
 import eu.clearpass.app.settings.AppSettings
+import eu.clearpass.app.settings.tryUpdate
+import eu.clearpass.app.ui.FileDialog
 import eu.clearpass.app.ui.Screen
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ActionRow
@@ -47,7 +49,7 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val canUseFingerprint = remember { services.fingerprint.available }
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
-    fun update(change: (AppSettings) -> AppSettings) = services.scope.launch { services.settings.update(change) }
+    fun update(change: (AppSettings) -> AppSettings) = services.scope.launch { services.settings.tryUpdate(change) }
 
     ClearScreen(stringResource(R.string.settings), { navigator.back() }) {
         ScrollingContent {
@@ -106,9 +108,13 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
         SettingsDialog.OTHER_VAULT -> OtherVaultDialog(open.hasWaitingChanges, {
             close()
             services.scope.launch {
-                services.session.disconnect()
-                services.fingerprint.forget()
-                navigator.reset()
+                val problem = actions.whileOpen {
+                    services.session.disconnect()
+                    services.fingerprint.forget()
+                    navigator.reset()
+                    null
+                }
+                if (problem != null) actions.fileDialog = FileDialog.Message(problem)
             }
         }, close)
         null -> Unit
