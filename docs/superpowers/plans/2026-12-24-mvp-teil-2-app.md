@@ -555,13 +555,15 @@ class BackupFolder(private val resolver: ContentResolver, private val treeUri: U
 **Files:** Modify `README.md`, `GLOSSARY.md` (falls neue Begriffe), dieser Plan, der [Überblick](2026-12-23-mvp-ueberblick.md); im Projektordner `clearpass-funktionen.md`, `clearpass-entscheidungen.md`, `clearpass.md`; `start_placeholder` aus den Texten löschen
 
 - [ ] **Step 1:** `gradlew testDebugUnitTest lintDebug` → 0 Fehler, auch mit gesetztem `KEEPASSXC_CLI`, damit die Gegenprobe nicht übersprungen wird. Alle Gerätetests auf `emulator-5582` → PASS.
-- [ ] **Step 2:** Release bauen und mit Test-Tresor starten, weil R8 kotpass, Biometrie oder DataStore beschädigen kann. Unter dem Paketnamen `eu.clearpass.app` nur installieren, solange es keine Play-Store-Version gibt, danach wieder entfernen. `aapt2 dump permissions`: kein `INTERNET`; erwartet sind nur `FOREGROUND_SERVICE`, `USE_BIOMETRIC`, `USE_FINGERPRINT` und die eigene Berechtigung von AndroidX für nicht exportierte Empfänger.
+- [x] **Step 2:** Release bauen und mit Test-Tresor starten, weil R8 kotpass, Biometrie oder DataStore beschädigen kann. Unter dem Paketnamen `eu.clearpass.app` nur installieren, solange es keine Play-Store-Version gibt, danach wieder entfernen. `aapt2 dump permissions`: kein `INTERNET`; erwartet sind nur `FOREGROUND_SERVICE`, `USE_BIOMETRIC`, `USE_FINGERPRINT` und die eigene Berechtigung von AndroidX für nicht exportierte Empfänger.
 - [ ] **Step 3:** Ablauf im Emulator, je einmal mit Koofr und Nextcloud: anlegen → 3 Einträge → am PC in KeePassXC einen ändern und einen anlegen → am Handy denselben ändern → speichern → Hinweis erscheint → KeePassXC zeigt alle Fassungen.
-- [ ] **Step 4:** Mit `--ez screenshots true` alle Bildschirme in Hell und Dunkel, Deutsch und Englisch ansehen, dazu Schriftgröße 200 % und von rechts nach links (Entwickleroption). Danach Systemeinstellungen zurückstellen. Ohne den Schalter: Bildschirmfoto wird abgelehnt, App-Übersicht zeigt nichts.
+- [x] **Step 4:** Mit `--ez screenshots true` alle Bildschirme in Hell und Dunkel, Deutsch und Englisch ansehen, dazu Schriftgröße 200 % und von rechts nach links (Entwickleroption). Danach Systemeinstellungen zurückstellen. Ohne den Schalter: Bildschirmfoto wird abgelehnt, App-Übersicht zeigt nichts.
 - [ ] **Step 5:** Mit TalkBack einmal anlegen, Eintrag erfassen, kopieren. Ein verdecktes Passwort wird nicht vorgelesen.
-- [ ] **Step 6:** `adb -s emulator-5582 logcat -d` nach Test-Passwörtern und Titeln durchsuchen → keine Treffer. In den App-Dateien (`run-as eu.clearpass.app.debug`) ebenso.
-- [ ] **Step 7:** Unterlagen nachführen, Festlegungen aus diesem Plan nach `clearpass-entscheidungen.md`. Commit `docs: record the app`.
+- [x] **Step 6:** `adb -s emulator-5582 logcat -d` nach Test-Passwörtern und Titeln durchsuchen → keine Treffer. In den App-Dateien (`run-as eu.clearpass.app.debug`) ebenso.
+- [x] **Step 7:** Unterlagen nachführen, Festlegungen aus diesem Plan nach `clearpass-entscheidungen.md`. Commit `docs: record the app`.
 - [ ] **Step 8:** Timo testet auf dem Handy mit einem Test-Tresor. Das Handy misst dabei auch, wie lange ein Tresor aus KeePassXC wirklich braucht; bisher ist das nur geschätzt.
+
+**Stand 24.12.2026:** Offen sind Task 1 Step 6 bis 8 (Koofr, Nextcloud, Google Drive), Task 6 Step 4 (Einfrieren von Hand), Task 7 Step 4 (Finger im Emulator) und hier Step 1 (nur die Gegenprobe mit KeePassXC fehlt), Step 3, 5 und 8. Die Bilder für Step 4 entstanden in einem Testlauf, der Sprache, Schriftgröße und Richtung nur in der App umstellt.
 
 ---
 
