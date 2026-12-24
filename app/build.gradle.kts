@@ -84,6 +84,8 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.datastore)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -97,6 +99,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 
+    debugImplementation(libs.compose.ui.test.manifest)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.coroutines.test)
     androidTestImplementation(libs.androidx.test.runner)
