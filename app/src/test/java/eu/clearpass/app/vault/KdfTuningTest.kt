@@ -64,4 +64,12 @@ class KdfTuningTest {
         assertFalse(KdfTuning.isSlow(vault, 60_000))
         assertSame(vault, vault.withFasterUnlock(3))
     }
+
+    @Test fun measuringGrowsWithTheWork() {
+        fun vault(rounds: Long) = VaultCodec.create("", VaultCodec.credentials("x"), KdfTuning.newParameters(rounds))
+        vault(3).measureUnlock()
+        val little = vault(3).measureUnlock()
+        assertTrue(little > 0)
+        assertTrue(vault(30).measureUnlock() > little * 2)
+    }
 }

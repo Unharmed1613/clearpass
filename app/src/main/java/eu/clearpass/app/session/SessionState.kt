@@ -45,6 +45,9 @@ sealed interface UnlockResult {
     data object FileNotEmpty : UnlockResult
 }
 
+/** The vault was locked before the call got its turn. Nothing happened. */
+class LockedException : IllegalStateException("The vault is locked")
+
 /** [entryId] null: a new entry in [folderId]. [original] tells whether anything changed. */
 data class EntryEditor(val entryId: UUID?, val folderId: UUID, val original: EntryDraft, val draft: EntryDraft)
 

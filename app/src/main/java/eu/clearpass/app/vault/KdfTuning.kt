@@ -38,6 +38,9 @@ object KdfTuning {
     fun isSlow(vault: Vault, unlockMillis: Long): Boolean = vault.argon2 != null && unlockMillis > SLOW_MILLIS
 }
 
+/** Milliseconds this device needs to calculate the key of this vault. Reads no file. */
+fun Vault.measureUnlock(): Long = db.measureKeyTransformMillis()
+
 /** Sets the work for unlocking to [rounds], but never raises it. */
 fun Vault.withFasterUnlock(rounds: Long): Vault {
     val current = argon2 ?: return this

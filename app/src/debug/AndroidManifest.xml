@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only for trying out how cloud apps behave: adb shell am start -n eu.clearpass.app.debug/eu.clearpass.app.CloudProbeActivity -->
+        <activity
+            android:name=".CloudProbeActivity"
+            android:exported="true"
+            android:label="clearpass probe" />
+    </application>
+</manifest>

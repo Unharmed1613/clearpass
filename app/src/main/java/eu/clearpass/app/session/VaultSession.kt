@@ -389,7 +389,7 @@ class VaultSession(
     private suspend fun <T> exclusive(block: suspend (VaultStore, SessionState.Open) -> T): T = withContext(NonCancellable) {
         mutex.withLock {
             saving?.join()
-            val open = checkNotNull(_state.value as? SessionState.Open) { "The vault is locked" }
+            val open = _state.value as? SessionState.Open ?: throw LockedException()
             block(checkNotNull(store), open)
         }
     }

@@ -498,6 +498,17 @@ class VaultSessionTest {
         assertEquals(listOf("content://2"), released)
     }
 
+    /** The screen turns off while a save is running and the user has just confirmed something. */
+    @Test fun lockingWhileACallWaitsEndsItWithoutHarm() = runTest {
+        val session = opened()
+        session.set("a1")
+        val call = async { runCatching { session.checkPassword(TestVaults.PASSWORD) } }
+        session.lock()
+        assertTrue(call.await().exceptionOrNull() is LockedException)
+        runCurrent()
+        assertEquals("a1", inFile().entry(a)!!.secret)
+    }
+
     @Test fun disconnectLeavesFileAlone() = runTest {
         val session = opened()
         settings.withFingerprint()

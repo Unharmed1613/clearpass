@@ -1,34 +1,36 @@
 package eu.clearpass.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import eu.clearpass.app.ui.ClearPassUi
 import eu.clearpass.app.ui.theme.ClearPassTheme
-import eu.clearpass.app.ui.theme.LocalClearColors
 
-/** Placeholder until the real screens exist. */
-class MainActivity : ComponentActivity() {
+/** The only window. A FragmentActivity because the fingerprint prompt needs one. */
+class MainActivity : FragmentActivity() {
+    private val app get() = application as ClearPassApp
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        protectScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent {
-            ClearPassTheme {
-                val colors = LocalClearColors.current
-                Box(Modifier.fillMaxSize().background(colors.page).padding(32.dp), Alignment.Center) {
-                    Text(stringResource(R.string.start_placeholder), color = colors.heading, textAlign = TextAlign.Center)
-                }
-            }
-        }
+        // No other password manager should offer to keep what is typed here.
+        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        setContent { ClearPassTheme { ClearPassUi(app.services) } }
     }
+
+    override fun onStart() {
+        // Before anything is drawn, because the time may have run out while the app was frozen.
+        app.autoLock.onShown()
+        super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) app.autoLock.onHidden()
+    }
+
+    override fun onUserInteraction() = app.autoLock.onTouched()
 }

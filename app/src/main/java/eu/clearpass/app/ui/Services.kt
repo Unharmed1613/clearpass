@@ -1,0 +1,53 @@
+package eu.clearpass.app.ui
+
+import android.net.Uri
+import eu.clearpass.app.security.Fingerprint
+import eu.clearpass.app.session.VaultSession
+import eu.clearpass.app.settings.SettingsStore
+import eu.clearpass.app.settings.VaultLocation
+import eu.clearpass.app.store.BackupCopy
+import eu.clearpass.app.vault.Vault
+import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+
+/** What the file picker returned, made usable. */
+interface PickedFiles {
+    /** Keeps the access to a vault file. Null if clearpass may not save to it. */
+    suspend fun vault(uri: Uri): VaultLocation?
+
+    /** Keeps the access to a folder for backup copies. False if that is not possible. */
+    fun folder(uri: Uri): Boolean
+
+    /** Gives back an access that is not needed after all. */
+    fun release(uri: String)
+}
+
+/** Everything the screens use. Lives as long as the app, so that work goes on when a screen closes. */
+class Services(
+    val scope: CoroutineScope,
+    val session: VaultSession,
+    val settings: SettingsStore,
+    val fingerprint: Fingerprint,
+    val files: PickedFiles,
+    val clock: Clock,
+    val bootCount: Int,
+    /** Copies to the clipboard, which is cleared after a while. The flag marks secrets. */
+    val copy: (text: String, sensitive: Boolean) -> Unit,
+    val backups: (VaultLocation) -> List<BackupCopy>,
+    val saveBackup: suspend (copy: BackupCopy, to: Uri) -> Boolean,
+    val backupFailed: StateFlow<Boolean>,
+    /** How much work unlocking may take on this device. */
+    val measureRounds: suspend () -> Long,
+    val measureUnlock: suspend (Vault) -> Long,
+    /** Call before opening a file picker, so that it does not count as leaving the app. */
+    val pickerOpened: () -> Unit,
+) {
+    val navigator = Navigator()
+
+    /** Whether the fingerprint prompt may open by itself. Not right after the user locked the vault. */
+    var askForFingerprint = true
+
+    /** The vault whose unlocking time was already measured since the app started. */
+    var measuredVault: VaultLocation? = null
+}
