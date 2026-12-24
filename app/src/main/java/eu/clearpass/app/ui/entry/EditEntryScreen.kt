@@ -3,6 +3,7 @@ package eu.clearpass.app.ui.entry
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,8 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,6 +24,7 @@ import eu.clearpass.app.R
 import eu.clearpass.app.ui.Screen
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ClearIconButton
+import eu.clearpass.app.ui.components.PasswordStyle
 import eu.clearpass.app.ui.components.ClearScreen
 import eu.clearpass.app.ui.components.ConfirmDialog
 import eu.clearpass.app.ui.components.ScrollingContent
@@ -53,7 +54,7 @@ fun EditEntryScreen(actions: VaultActions) {
             Field(R.string.user_name, draft.userName, plain(KeyboardType.Email)) { session.changeDraft(session.current().copy(userName = it)) }
             OutlinedTextField(
                 draft.password, { session.changeDraft(session.current().copy(password = it)) }, Modifier.fillMaxWidth(),
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace), label = { Text(stringResource(R.string.password)) },
+                textStyle = LocalTextStyle.current.merge(PasswordStyle), label = { Text(stringResource(R.string.password)) },
                 trailingIcon = {
                     androidx.compose.foundation.layout.Row {
                         if (visible) ClearIconButton(R.drawable.ic_hide, R.string.hide) { visible = false }
@@ -83,5 +84,6 @@ private fun plain(type: KeyboardType) = KeyboardOptions(autoCorrectEnabled = fal
 
 @Composable
 private fun Field(label: Int, value: String, options: KeyboardOptions, singleLine: Boolean = true, onChange: (String) -> Unit) = OutlinedTextField(
-    value, onChange, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) }, keyboardOptions = options, singleLine = singleLine,
+    value, onChange, Modifier.fillMaxWidth(), textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+    label = { Text(stringResource(label)) }, keyboardOptions = options, singleLine = singleLine,
 )

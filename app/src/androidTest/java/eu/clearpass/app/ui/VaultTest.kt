@@ -1,7 +1,15 @@
 package eu.clearpass.app.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -11,6 +19,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.unit.LayoutDirection
 import eu.clearpass.app.R
 import eu.clearpass.app.TestVaults
 import eu.clearpass.app.allEntries
@@ -19,6 +28,9 @@ import eu.clearpass.app.secret
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.session.SyncState
 import eu.clearpass.app.title
+import eu.clearpass.app.ui.entry.PasswordRow
+import eu.clearpass.app.ui.entry.TextRow
+import eu.clearpass.app.ui.theme.ClearPassTheme
 import eu.clearpass.app.vault.EntryDraft
 import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.addEntry
@@ -278,6 +290,23 @@ class EntryTest : UiTest() {
         onMain { services.navigator.open(Screen.Entry(entry.uuid)) }
         val fields = entry.fields.keys.count { it !in setOf("Title", "UserName", "Password", "URL", "Notes") }
         awaitText(compose.activity.resources.getQuantityString(R.plurals.hidden_fields, fields, fields))
+    }
+
+    /** In Arabic the signs at the end of a password would otherwise move to its beginning. Compares what is really drawn. */
+    @Test fun passwordReadsTheSameInRightToLeftLanguages() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                ClearPassTheme { Column { PasswordRow("abc!"); TextRow("Adresse", "bank.example/") } }
+            }
+        }
+        tapIcon(R.string.show)
+        val texts = listOf("abc!", "bank.example/")
+        fun drawn() = texts.map { compose.onNode(hasText(it)).captureToImage().toPixelMap().buffer.toList() }
+        val expected = drawn()
+        compose.runOnUiThread { direction = LayoutDirection.Rtl }
+        compose.waitForIdle()
+        for ((i, pixels) in drawn().withIndex()) assertEquals(texts[i], expected[i], pixels)
     }
 }
 

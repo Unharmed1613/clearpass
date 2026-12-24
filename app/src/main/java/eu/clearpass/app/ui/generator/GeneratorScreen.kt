@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,12 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import eu.clearpass.app.R
 import eu.clearpass.app.generate.PassphraseOptions
@@ -36,6 +37,7 @@ import eu.clearpass.app.ui.components.ChoiceRow
 import eu.clearpass.app.ui.components.ClearButton
 import eu.clearpass.app.ui.components.ClearCard
 import eu.clearpass.app.ui.components.ClearIconButton
+import eu.clearpass.app.ui.components.PasswordStyle
 import eu.clearpass.app.ui.components.ClearOutlinedButton
 import eu.clearpass.app.ui.components.ClearScreen
 import eu.clearpass.app.ui.components.ScrollingContent
@@ -71,7 +73,7 @@ fun GeneratorScreen(actions: VaultActions) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text(
                         result, Modifier.weight(1f).padding(vertical = 12.dp), color = LocalClearColors.current.heading,
-                        style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.titleMedium.merge(PasswordStyle),
                     )
                     ClearIconButton(R.drawable.ic_generate, R.string.gen_again) { attempt++ }
                 }
@@ -132,5 +134,7 @@ private fun NumberSlider(label: String, value: Int, range: IntRange, onChange: (
     Slider(
         value.toFloat(), { if (it.roundToInt() != value) onChange(it.roundToInt()) }, Modifier.semantics { contentDescription = label },
         valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.last - range.first - 1,
+        // More than a hundred ticks would only be a second line.
+        colors = SliderDefaults.colors(inactiveTrackColor = LocalClearColors.current.tint, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
     )
 }

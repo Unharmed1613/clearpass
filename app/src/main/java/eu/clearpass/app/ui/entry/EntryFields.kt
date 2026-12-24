@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +20,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import eu.clearpass.app.R
 import eu.clearpass.app.ui.components.ClearIconButton
+import eu.clearpass.app.ui.components.PasswordStyle
 import eu.clearpass.app.ui.theme.LocalClearColors
 import java.time.Instant
 import java.time.ZoneId
@@ -41,9 +43,10 @@ fun FieldRow(label: String, buttons: @Composable RowScope.() -> Unit = {}, value
     buttons()
 }
 
+/** The text decides about its direction, not the language of the app: an address stays readable in Arabic. */
 @Composable
 fun TextRow(label: String, text: String, buttons: @Composable RowScope.() -> Unit = {}) =
-    FieldRow(label, buttons) { Text(text, color = LocalClearColors.current.heading) }
+    FieldRow(label, buttons) { Text(text, color = LocalClearColors.current.heading, style = LocalTextStyle.current.copy(textDirection = TextDirection.Content)) }
 
 /** Hidden until the user taps the eye. While hidden the text is not on the screen at all, not even for a screen reader. */
 @Composable
@@ -56,7 +59,7 @@ fun PasswordRow(password: String, buttons: @Composable RowScope.() -> Unit = {})
     }) {
         val colors = LocalClearColors.current
         if (visible) {
-            Text(password, color = colors.heading, fontFamily = FontFamily.Monospace)
+            Text(password, color = colors.heading, style = LocalTextStyle.current.merge(PasswordStyle))
         } else {
             val hidden = stringResource(R.string.password_hidden)
             // Always the same number of dots, so that the length stays hidden, too.

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,9 +19,15 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import eu.clearpass.app.R
+
+/** How passwords are shown. Always from left to right: in Arabic, signs at the end would otherwise move to the beginning. */
+val PasswordStyle = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
 
 /** For master passwords. [state] must come from `remember`, never from `rememberTextFieldState`, which would save it to disk. */
 @Composable
@@ -32,7 +39,7 @@ fun PasswordField(
     val view = LocalView.current
     SideEffect { view.rootView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
     OutlinedSecureTextField(
-        state, modifier.fillMaxWidth(), label = { Text(label) }, isError = error != null,
+        state, modifier.fillMaxWidth(), textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr), label = { Text(label) }, isError = error != null,
         supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
         trailingIcon = {
             if (visible) ClearIconButton(R.drawable.ic_hide, R.string.hide) { visible = false }
