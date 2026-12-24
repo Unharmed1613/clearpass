@@ -2,6 +2,8 @@ package eu.clearpass.app.vault
 
 import app.keemobile.kotpass.constants.BasicField
 import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.database.Credentials
+import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.modifiers.modifyContent
 import app.keemobile.kotpass.models.DatabaseContent
 import app.keemobile.kotpass.models.DeletedObject
@@ -133,6 +135,22 @@ fun Vault.emptyRecycleBin(now: Instant): Vault {
     if (ids.isEmpty()) return this
     return changeRoot { it.updateFolder(bin.uuid) { copy(entries = emptyList(), groups = emptyList()) } }.withTombstones(ids, now)
 }
+
+/** Encrypts the vault with another master password from now on. The time is always later than the last change, whatever the clock says. */
+internal fun Vault.withMasterPassword(masterPassword: String, now: Instant): Vault {
+    val changed = maxOf(now.inFile(), db.content.meta.masterKeyChanged?.plusSeconds(1) ?: Instant.MIN)
+    return withCredentials(VaultCodec.credentials(masterPassword)).changeContent { copy(meta = meta.copy(masterKeyChanged = changed)) }
+}
+
+internal fun Vault.withCredentials(credentials: Credentials): Vault = with(
+    when (val db = db) {
+        is KeePassDatabase.Ver3x -> db.copy(credentials = credentials)
+        is KeePassDatabase.Ver4x -> db.copy(credentials = credentials)
+    },
+)
+
+internal fun sameCredentials(a: Credentials, b: Credentials): Boolean =
+    a.passphrase?.getHash().contentEquals(b.passphrase?.getHash()) && a.key?.getHash().contentEquals(b.key?.getHash())
 
 private fun Vault.withRecycleBin(now: Instant): Vault {
     if (recycleBinId != null) return this

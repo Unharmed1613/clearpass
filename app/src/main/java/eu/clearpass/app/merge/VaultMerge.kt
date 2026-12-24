@@ -1,6 +1,5 @@
 package eu.clearpass.app.merge
 
-import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.header.DatabaseHeader
 import app.keemobile.kotpass.database.header.KdfParameters
@@ -14,6 +13,7 @@ import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.Group
 import app.keemobile.kotpass.models.Meta
 import eu.clearpass.app.vault.Vault
+import eu.clearpass.app.vault.sameCredentials
 import java.time.Instant
 import java.util.UUID
 import okio.ByteString
@@ -362,9 +362,6 @@ private fun Group.describe(): List<Any?> = listOf(
 private fun sameKey(a: Side, b: Side): Boolean =
     a.meta.masterKeyChanged.seconds == b.meta.masterKeyChanged.seconds && sameCredentials(a.vault.credentials, b.vault.credentials) &&
         a.vault.db.header.encryption() == b.vault.db.header.encryption()
-
-private fun sameCredentials(a: Credentials, b: Credentials): Boolean =
-    a.passphrase?.getHash().contentEquals(b.passphrase?.getHash()) && a.key?.getHash().contentEquals(b.key?.getHash())
 
 /** Without the salts, which are new in every file. */
 private fun DatabaseHeader.encryption(): List<Any?> = listOf(version.major, cipherId) + when (this) {

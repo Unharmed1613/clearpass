@@ -1,7 +1,7 @@
 package eu.clearpass.app.store
 
 import app.keemobile.kotpass.database.Credentials
-import app.keemobile.kotpass.database.KeePassDatabase
+import app.keemobile.kotpass.models.Group
 import eu.clearpass.app.merge.MergeNotice
 import eu.clearpass.app.merge.MergeResult
 import eu.clearpass.app.merge.NoticeKind
@@ -11,7 +11,10 @@ import eu.clearpass.app.vault.OpenError
 import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.VaultCodec
 import eu.clearpass.app.vault.VaultException
+import eu.clearpass.app.vault.sameCredentials
 import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.withCredentials
+import eu.clearpass.app.vault.withMasterPassword
 import java.io.IOException
 import java.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
@@ -68,13 +71,18 @@ data class Opened(
     val pendingNeedsOldPassword: Boolean,
 )
 
+/** What [VaultStore.moveTo] found. */
+enum class FileMatch { SAME, OTHER_VAULT, UNREADABLE, UNREACHABLE }
+
+class FileNotEmptyException : IOException("The file already has content")
+
 /**
  * Opens and saves the vault without ever dropping a change silently. See docs/adr/0003.
  *
  * All calls run one after the other. A vault edited from an older state is merged with what was saved in between.
  */
 class VaultStore internal constructor(
-    private val file: VaultFile,
+    private var file: VaultFile,
     private val storage: VaultStorage,
     private val clock: Clock,
     private val io: CoroutineDispatcher,
@@ -93,6 +101,9 @@ class VaultStore internal constructor(
 
     /** The file as it was when opened. Only set while changes wait for the old master password. */
     private var blockedBy: ByteArray? = null
+
+    /** After [moveTo]: what opens the new file, if not the current master password. */
+    private var fileCredentials: Credentials? = null
 
     /** What clearpass last wrote or was about to write, until confirmed. Recognizes a file that is a part of it. */
     private var attempt: ByteArray? = null
@@ -120,7 +131,7 @@ class VaultStore internal constructor(
         } catch (e: VaultException) {
             // The password still opens what is on the device, so it is not simply mistyped.
             val lastKnown = try {
-                openLastKnown(pending, credentials, unreadable = true)
+                openLastKnown(pending, credentials, unreadable = !isStillEmpty(bytes))
             } catch (_: VaultException) {
                 null
             }
@@ -214,6 +225,7 @@ class VaultStore internal constructor(
         vault: Vault, acceptUnknownLoss: Boolean, newCredentials: Credentials? = null, replaceUnreadable: Boolean = false,
     ): SaveResult {
         val latest = checkNotNull(current) { "Open the vault first" }
+        val fileKey = newCredentials ?: fileCredentials
         check(blockedBy == null) { "Recover or discard the waiting changes first" }
         if (vault.unknownElements.isNotEmpty() && !acceptUnknownLoss) return SaveResult.KeptOnDevice(vault, KeepReason.UNKNOWN_DATA)
 
@@ -240,7 +252,7 @@ class VaultStore internal constructor(
             if (!isUnfinishedWrite(remoteBytes)) {
                 if (!remoteBytes.contentEquals(storage.base)) {
                     val remote = try {
-                        VaultCodec.decode(remoteBytes, newCredentials ?: mine.credentials)
+                        VaultCodec.decode(remoteBytes, fileKey ?: mine.credentials)
                     } catch (e: VaultException) {
                         val wrongPassword = e.error == OpenError.WrongPasswordOrDamaged
                         if (!replaceUnreadable) {
@@ -261,7 +273,7 @@ class VaultStore internal constructor(
                             backUp(remoteBytes)
                             return SaveResult.KeptOnDevice(state, KeepReason.MERGE_FAILED)
                         }
-                        result = (if (newCredentials != null) merged.vault.withCredentials(newCredentials) else merged.vault).asState()
+                        result = (if (fileKey != null) merged.vault.withCredentials(fileKey) else merged.vault).asState()
                         bytes = VaultCodec.encode(result)
                         notices = merged.notices
                     }
@@ -277,19 +289,25 @@ class VaultStore internal constructor(
             hold(notices)
             if (!write(bytes)) return SaveResult.KeptOnDevice(result, KeepReason.WRITE_NOT_CONFIRMED)
 
-            storage.base = bytes
-            storage.pending = null
             val saved = result.asState(unknownElements = emptySet())
-            current = saved
-            base = saved
-            attempt = null
-            leftEmpty = false
+            confirmed(saved, bytes)
             return SaveResult.Saved(saved, heldNotices.toList()).also {
                 heldNotices.clear()
                 shownNotices.clear()
             }
         }
         return SaveResult.KeptOnDevice(state, KeepReason.STILL_CHANGING)
+    }
+
+    /** The file holds [saved] for sure. */
+    private fun confirmed(saved: Vault, bytes: ByteArray) {
+        storage.base = bytes
+        storage.pending = null
+        current = saved
+        base = saved
+        attempt = null
+        leftEmpty = false
+        fileCredentials = null
     }
 
     /** After [Opened.pendingNeedsOldPassword]. Throws [VaultException] if [oldMasterPassword] does not fit either. */
@@ -311,6 +329,104 @@ class VaultStore internal constructor(
         storage.pending = null
         base = current
         blockedBy = null
+    }
+
+    /** After a failed call: clearpass may no longer use the file, so trying again will not help. */
+    val fileAccessLost: Boolean get() = file.accessLost
+
+    /** For a new vault. Throws [FileNotEmptyException] and changes nothing if the file already has content. */
+    suspend fun create(vault: Vault): SaveResult = exclusive {
+        check(current == null && storage.base == null && storage.pending == null) { "There already is a vault" }
+        if (readFile()?.isNotEmpty() == true) throw FileNotEmptyException()
+        val state = vault.asState()
+        current = state
+        saveNow(state, acceptUnknownLoss = false)
+    }
+
+    /** Whether [masterPassword] is the one of the open vault, or else opens the last known state on the device. */
+    suspend fun checkPassword(masterPassword: String): Boolean = exclusive {
+        val credentials = VaultCodec.credentials(masterPassword)
+        current?.let { return@exclusive sameCredentials(it.credentials, credentials) }
+        val bytes = storage.pending ?: storage.base ?: return@exclusive false
+        try {
+            VaultCodec.decode(bytes, credentials)
+            true
+        } catch (_: VaultException) {
+            false
+        }
+    }
+
+    /**
+     * Saves with the old password first. Anything but [SaveResult.Saved] means that the old password still applies on this
+     * device. With [KeepReason.WRITE_NOT_CONFIRMED] the file may already have the new one.
+     */
+    suspend fun changeMasterPassword(vault: Vault, newMasterPassword: String): SaveResult = exclusive {
+        var next = vault
+        val notices = LinkedHashSet<MergeNotice>()
+        fun kept(vault: Vault, reason: KeepReason): SaveResult {
+            heldNotices += notices.filter { it !in heldNotices }
+            return SaveResult.KeptOnDevice(vault, reason)
+        }
+        repeat(MAX_ROUNDS) {
+            val first = saveNow(next, acceptUnknownLoss = false)
+            if (first !is SaveResult.Saved) return@exclusive kept(first.vault, (first as SaveResult.KeptOnDevice).reason)
+            next = first.vault
+            notices += first.notices
+
+            val changed = next.withMasterPassword(newMasterPassword, clock.instant()).asState()
+            val bytes = VaultCodec.encode(changed)
+            val remoteBytes = readFile() ?: return@exclusive kept(next, KeepReason.UNREACHABLE)
+            if (!remoteBytes.contentEquals(storage.base)) return@repeat
+
+            // Until the new password is confirmed, the old one opens everything on the device.
+            storage.pending = remoteBytes
+            backUp(remoteBytes)
+            attempt = bytes
+            if (!write(bytes)) return@exclusive kept(next, KeepReason.WRITE_NOT_CONFIRMED)
+            confirmed(changed, bytes)
+            return@exclusive SaveResult.Saved(changed, notices.toList())
+        }
+        kept(next, KeepReason.STILL_CHANGING)
+    }
+
+    /**
+     * Continues with [candidate] if it holds the same vault. Its content is merged by the next save.
+     * [filePassword] only if it differs from the current one. It applies from that save on.
+     */
+    suspend fun moveTo(candidate: VaultFile, filePassword: String? = null): FileMatch = exclusive {
+        val mine = checkNotNull(current) { "Open the vault first" }
+        check(blockedBy == null) { "Recover or discard the waiting changes first" }
+        val credentials = filePassword?.let(VaultCodec::credentials)
+        val theirs = try {
+            VaultCodec.decode(candidate.read(), credentials ?: mine.credentials)
+        } catch (_: IOException) {
+            return@exclusive FileMatch.UNREACHABLE
+        } catch (_: VaultException) {
+            return@exclusive FileMatch.UNREADABLE
+        }
+        if (theirs.root.uuid != mine.root.uuid && !theirs.sharesEntryWith(mine)) return@exclusive FileMatch.OTHER_VAULT
+        file = candidate
+        fileCredentials = credentials
+        attempt = null
+        leftEmpty = false
+        FileMatch.SAME
+    }
+
+    private fun Vault.sharesEntryWith(other: Vault): Boolean {
+        fun Group.any(): Boolean = entries.any { other.entry(it.uuid) != null } || groups.any { it.any() }
+        return root.any()
+    }
+
+    /** Forgets everything that is readable. Waits for a running save. Afterwards [open] is needed again. */
+    suspend fun close() = exclusive {
+        current = null
+        base = null
+        blockedBy = null
+        fileCredentials = null
+        attempt = null
+        leftEmpty = false
+        heldNotices.clear()
+        shownNotices.clear()
     }
 
     /** Not cancelled halfway, so that a closing screen does not leave half a file behind. */
@@ -342,7 +458,10 @@ class VaultStore internal constructor(
     }
 
     /** An empty file counts only if it was empty right after our own write, because a cloud app can deliver one, too. */
-    private fun isUnfinishedWrite(remote: ByteArray): Boolean = remote.isPartOf(attempt) || (remote.isEmpty() && leftEmpty)
+    private fun isUnfinishedWrite(remote: ByteArray): Boolean = remote.isPartOf(attempt) || (remote.isEmpty() && leftEmpty) || isStillEmpty(remote)
+
+    /** A new vault that never reached its file. */
+    private fun isStillEmpty(remote: ByteArray): Boolean = remote.isEmpty() && storage.base == null
 
     /** The first bytes are alike in all vault files, so very short ones prove nothing. */
     private fun ByteArray.isPartOf(whole: ByteArray?): Boolean =
@@ -370,13 +489,6 @@ class VaultStore internal constructor(
     private fun hold(notices: List<MergeNotice>) {
         heldNotices += notices.filter { it !in heldNotices && (it.kind == NoticeKind.EDITED_ON_BOTH || it !in shownNotices) }
     }
-
-    private fun Vault.withCredentials(credentials: Credentials): Vault = with(
-        when (val db = db) {
-            is KeePassDatabase.Ver3x -> db.copy(credentials = credentials)
-            is KeePassDatabase.Ver4x -> db.copy(credentials = credentials)
-        },
-    )
 
     private companion object {
         const val MAX_ROUNDS = 3

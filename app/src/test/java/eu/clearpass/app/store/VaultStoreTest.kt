@@ -1,5 +1,6 @@
 package eu.clearpass.app.store
 
+import eu.clearpass.app.FakeVaultFile
 import eu.clearpass.app.TestVaults
 import eu.clearpass.app.allEntries
 import eu.clearpass.app.dump
@@ -21,9 +22,11 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,30 +40,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.Timeout
-
-private class FakeVaultFile(var content: ByteArray) : VaultFile {
-    var offline = false
-    var writes = 0
-
-    /** Runs before each read and gets the number of the read. */
-    var beforeRead: (Int) -> Unit = {}
-    var reads = 0
-
-    /** How much of a write arrives. */
-    var arriving: (ByteArray) -> ByteArray = { it }
-
-    override suspend fun read(): ByteArray {
-        beforeRead(++reads)
-        if (offline) throw IOException("offline")
-        return content
-    }
-
-    override suspend fun write(bytes: ByteArray) {
-        if (offline) throw IOException("offline")
-        writes++
-        content = arriving(bytes)
-    }
-}
 
 class VaultStoreTest {
     @get:Rule val folder = TemporaryFolder()
@@ -554,5 +533,195 @@ class VaultStoreTest {
         assertTrue(files.isNotEmpty())
         for (stored in files) decode(stored.readBytes())
         mergeVaults(vault, vault, vault)
+    }
+
+    // Creating a vault
+
+    @Test fun createWritesAndOpensAgain() = test {
+        file.content = ByteArray(0)
+        val saved = store.create(initial).saved()
+        assertEquals(initial.secrets(), saved.vault.secrets())
+        assertArrayEquals(file.content, storage.base)
+        assertNull(storage.pending)
+        store.save(saved.vault.set(a, "a1")).saved()
+        assertEquals(mapOf(a to "a1", b to "b0"), restarted().open().vault.secrets())
+    }
+
+    @Test fun createRefusesFileWithContent() {
+        val before = file.content
+        assertThrows(FileNotEmptyException::class.java) { runBlocking { store.create(TestVaults.empty()) } }
+        assertArrayEquals(before, file.content)
+        assertEquals(0, file.writes)
+        assertNull(storage.base)
+        assertNull(storage.pending)
+    }
+
+    @Test fun createOfflineSurvivesRestart() = test {
+        file.content = ByteArray(0)
+        file.offline = true
+        assertEquals(KeepReason.UNREACHABLE, store.create(initial).reason())
+        assertEquals("a0", restarted().open().vault.entry(a)!!.secret)
+        // Back online, the file is still empty. That is no damage, nothing was ever in it.
+        file.offline = false
+        val again = restarted()
+        val opened = again.open()
+        assertTrue(opened.needsSave)
+        assertFalse(opened.fileUnreadable)
+        again.save(opened.vault).saved()
+        assertEquals(initial.secrets(), decode(file.content).secrets())
+    }
+
+    // Changing the master password
+
+    @Test fun changedPasswordOpensNewAndNotOld() = test {
+        val vault = store.open().vault
+        val saltsBefore = salts(vault)
+        val saved = store.changeMasterPassword(vault.set(a, "a1"), "neu").saved()
+        assertEquals("a1", decode(file.content, "neu").entry(a)!!.secret)
+        assertThrows(VaultException::class.java) { decode(file.content) }
+        assertTrue(store.checkPassword("neu"))
+        assertFalse(store.checkPassword(TestVaults.PASSWORD))
+        assertFalse(salts(decode(file.content, "neu")) == saltsBefore)
+        store.save(saved.vault.set(a, "a2", t2)).saved()
+        val again = restarted()
+        assertTrue(again.checkPassword("neu"))
+        assertFalse(again.checkPassword(TestVaults.PASSWORD))
+        assertEquals("a2", again.open("neu").vault.entry(a)!!.secret)
+    }
+
+    private fun salts(vault: Vault) =
+        ((vault.db as app.keemobile.kotpass.database.KeePassDatabase.Ver4x).header).let { it.masterSeed to (it.kdfParameters as app.keemobile.kotpass.database.header.KdfParameters.Argon2).salt }
+
+    @Test fun passwordChangeMergesRemoteEditFirst() = test {
+        val vault = store.open().vault
+        onComputer { set(b, "b1") }
+        store.changeMasterPassword(vault.set(a, "a1"), "neu").saved()
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(file.content, "neu").secrets())
+    }
+
+    @Test fun passwordChangeStartsOverIfTheFileChangesMeanwhile() = test {
+        val vault = store.open().vault
+        // The first save has written once; the next read is the check right before the new password goes in.
+        var once = true
+        var readsAfterWrite = 0
+        file.beforeRead = { if (file.writes == 1 && ++readsAfterWrite == 2 && once) { once = false; onComputer { set(b, "b1") } } }
+        store.changeMasterPassword(vault.set(a, "a1"), "neu").saved()
+        assertFalse(once)
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(file.content, "neu").secrets())
+    }
+
+    @Test fun passwordChangeOfflineChangesNothing() = test {
+        val vault = store.open().vault
+        file.offline = true
+        assertEquals(KeepReason.UNREACHABLE, store.changeMasterPassword(vault, "neu").reason())
+        assertTrue(store.checkPassword(TestVaults.PASSWORD))
+        assertEquals("a0", restarted().open().vault.entry(a)!!.secret)
+        file.offline = false
+        assertEquals("a0", restarted().open().vault.entry(a)!!.secret)
+    }
+
+    @Test fun truncatedPasswordChangeLosesNothing() = test {
+        val vault = store.open().vault
+        file.arriving = { if (file.writes == 2) it.copyOf(it.size / 2) else it }
+        val kept = store.changeMasterPassword(vault.set(a, "a1"), "neu") as SaveResult.KeptOnDevice
+        assertEquals(KeepReason.WRITE_NOT_CONFIRMED, kept.reason)
+        assertTrue(store.checkPassword(TestVaults.PASSWORD))
+        // After a restart the old password still opens everything.
+        val opened = restarted().open()
+        assertEquals("a1", opened.vault.entry(a)!!.secret)
+        // Without one the next save simply repairs the file.
+        store.save(kept.vault).saved()
+        assertEquals("a1", decode(file.content).entry(a)!!.secret)
+    }
+
+    @Test fun unconfirmedPasswordChangeLosesNothing() = test {
+        val vault = store.open().vault
+        file.beforeRead = { if (file.writes == 2) file.offline = true }
+        val kept = store.changeMasterPassword(vault.set(a, "a1"), "neu") as SaveResult.KeptOnDevice
+        assertEquals(KeepReason.WRITE_NOT_CONFIRMED, kept.reason)
+        file.beforeRead = {}
+        file.offline = false
+
+        val withNew = restarted().run { val o = open("neu"); if (o.pendingNeedsOldPassword) recoverPending(o.vault, TestVaults.PASSWORD) else o }
+        assertEquals(mapOf(a to "a1", b to "b0"), withNew.vault.secrets())
+
+        val old = restarted()
+        val opened = old.open()
+        assertEquals(mapOf(a to "a1", b to "b0"), opened.vault.secrets())
+        assertEquals(KeepReason.REMOTE_PASSWORD_CHANGED, old.save(opened.vault.set(b, "b1")).reason())
+        old.saveWithNewPassword(opened.vault.set(b, "b1"), "neu").saved()
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(file.content, "neu").secrets())
+    }
+
+    // Moving to another file
+
+    @Test fun movesToSameVaultAndMerges() = test {
+        val vault = store.open().vault.set(a, "a1")
+        val old = file.content
+        val copy = FakeVaultFile(VaultCodec.encode(decode(file.content).set(b, "b1")))
+        assertEquals(FileMatch.SAME, store.moveTo(copy))
+        store.save(vault).saved()
+        assertEquals(mapOf(a to "a1", b to "b1"), decode(copy.content).secrets())
+        assertArrayEquals(old, file.content)
+    }
+
+    @Test fun refusesOtherVault() = test {
+        val vault = store.open().vault
+        val other = TestVaults.empty().let { it.addEntry(it.root.uuid, EntryDraft("X", "", "x", "", ""), t0).first }
+        val foreign = FakeVaultFile(VaultCodec.encode(other))
+        assertEquals(FileMatch.OTHER_VAULT, store.moveTo(foreign))
+        store.save(vault.set(a, "a1")).saved()
+        assertEquals(0, foreign.writes)
+        assertEquals(mapOf(a to "a1", b to "b0"), decode(file.content).secrets())
+    }
+
+    @Test fun moveWithOtherPasswordNeedsIt() = test {
+        val vault = store.open().vault
+        val copy = FakeVaultFile(VaultCodec.encode(decode(file.content).set(b, "b1").changePassword("neu")))
+        assertEquals(FileMatch.UNREADABLE, store.moveTo(copy))
+        assertEquals(FileMatch.UNREADABLE, store.moveTo(copy, "falsch"))
+        assertEquals(FileMatch.SAME, store.moveTo(copy, "neu"))
+        val saved = store.save(vault.set(a, "a1")).saved()
+        store.save(saved.vault.set(a, "a2", t2)).saved()
+        assertEquals(mapOf(a to "a2", b to "b1"), decode(copy.content, "neu").secrets())
+    }
+
+    @Test fun moveToUnreachableFileChangesNothing() = test {
+        val vault = store.open().vault
+        assertEquals(FileMatch.UNREACHABLE, store.moveTo(FakeVaultFile(file.content).also { it.offline = true }))
+        store.save(vault.set(a, "a1")).saved()
+        assertEquals("a1", decode(file.content).entry(a)!!.secret)
+    }
+
+    @Test fun lostAccessIsPassedOn() = test {
+        assertFalse(store.fileAccessLost)
+        file.accessLost = true
+        assertTrue(store.fileAccessLost)
+    }
+
+    // Closing
+
+    @Test fun closeForgetsAndSaveIsRefused() = test {
+        val vault = store.open().vault
+        store.close()
+        assertThrows(IllegalStateException::class.java) { runBlocking { store.save(vault.set(a, "a1")) } }
+        store.save(store.open().vault.set(a, "a1")).saved()
+    }
+
+    @Test fun closeWaitsForRunningSave() = test {
+        val vault = store.open().vault
+        val writing = CompletableDeferred<Unit>()
+        val goOn = CompletableDeferred<Unit>()
+        file.beforeWrite = { writing.complete(Unit); goOn.await() }
+        kotlinx.coroutines.coroutineScope {
+            val save = async(Dispatchers.Default) { store.save(vault.set(a, "a1")) }
+            writing.await()
+            val close = launch(Dispatchers.Default) { store.close() }
+            kotlinx.coroutines.delay(100)
+            assertFalse(close.isCompleted)
+            goOn.complete(Unit)
+            save.await().saved()
+        }
+        assertEquals("a1", decode(file.content).entry(a)!!.secret)
     }
 }
