@@ -1,6 +1,6 @@
 # clearpass 1.0 (MVP) – Bauplan im Überblick
 
-Stand 23.12.2026. Grundlage: `clearpass-funktionen.md` und `clearpass-entscheidungen.md` im Projektordner, dazu [GLOSSARY.md](../../../GLOSSARY.md) und die [ADRs](../../adr).
+Stand 24.12.2026. Grundlage: `clearpass-funktionen.md` und `clearpass-entscheidungen.md` im Projektordner, dazu [GLOSSARY.md](../../../GLOSSARY.md) und die [ADRs](../../adr).
 
 Das MVP wird in fünf Teilen gebaut. Jeder Teil ist für sich testbar und bekommt einen eigenen genauen Plan. Der Plan für einen Teil entsteht erst, wenn der vorige fertig ist, damit er auf dem echten Code aufbaut.
 
@@ -21,6 +21,10 @@ Teil 3 und 4 hängen nicht voneinander ab. Nach Teil 2 testet Timo zum ersten Ma
 - **Import:** Was 1.0 noch nicht anzeigt, wird im Eintrag mitgespeichert, mit Hinweis nach dem Import.
 - **Autofill in Apps:** Beim ersten Mal ordnet der Nutzer die App selbst einem Eintrag zu. clearpass merkt sich Paketname und Signatur.
 
+## Am 24.12.2026 mit Timo ergänzt
+
+Nach einem Vergleich mit Bitwarden, Keepass2Android und KeePassDX kamen ins MVP: Bildschirmschutz und „Datei neu auswählen“ (Teil 2), Vorschläge in der Tastatur, „Hier nie ausfüllen“, App-Zuordnung wie bei KeePassDX und eine Einrichtungshilfe (Teil 3).
+
 ## Teil 2: App
 
 - Einstieg: neuen Tresor anlegen (mit dem deutlichen Hinweis, dass ein vergessenes Hauptpasswort den Tresor verloren macht) oder einen vorhandenen wählen, über Androids Dateiauswahl mit dauerhaftem Zugriff.
@@ -30,13 +34,18 @@ Teil 3 und 4 hängen nicht voneinander ab. Nach Teil 2 testet Timo zum ersten Ma
 - Sperre: 1 Minute nach dem Verlassen, sofort bei ausgeschaltetem Bildschirm, nach 5 Minuten Nichtstun; einstellbar.
 - Zwischenablage: nach 30 Sekunden leer, einstellbar; Inhalt als vertraulich markiert (`ClipDescription.EXTRA_IS_SENSITIVE`).
 - Langsamer Tresor: einmaliges Angebot, ihn schneller einzustellen, mit Erklärung.
-- Kein Bildschirmschutz, der kommt in Stufe 2 der Prio-Liste.
+- Bildschirmschutz: keine Bildschirmfotos, keine Vorschau in der App-Übersicht (`FLAG_SECURE`).
+- Verlorener Dateizugriff: Entzieht die Cloud-App den Zugriff, zeigt die App den letzten Stand vom Gerät und den Knopf „Datei neu auswählen“. Der Fingerabdruck bleibt eingerichtet, er darf also nicht an der Adresse der Datei hängen.
 
 ## Teil 3: Ausfüllen
 
 - `AutofillService` für Benutzername und Passwort. Ist der Tresor gesperrt, erscheint zuerst das Entsperren.
 - **Websites:** Die Adresse zählt nur, wenn sie von einem bekannten Browser kommt (Paketname und Signatur auf fester Liste). Ein Eintrag passt, wenn der Host gleich ist (ohne `www.`) oder eine Unterdomain davon. `bank.example.evil.com` passt nie zu `bank.example`. Unverschlüsselte Seiten (`http`) nur nach Rückfrage.
 - **Apps:** Zuordnung wie oben geklärt, gespeichert im Eintrag, damit sie auf einem neuen Handy erhalten bleibt.
+- App-Zuordnungen stehen im Feld `AndroidApp`, weitere in `AndroidApp_1` und so weiter, wie bei KeePassDX. Die Signatur speichert clearpass zusätzlich. Fehlt sie, zum Beispiel bei einer Zuordnung aus KeePassDX, bestätigt der Nutzer die App einmal.
+- Vorschläge in der Tastatur ab Android 11, wenn die Tastatur es kann, sonst als Popup.
+- „Hier nie ausfüllen“ für einzelne Apps und Websites, in den Einstellungen wieder änderbar.
+- Einrichtungshilfe: prüft, ob clearpass als Autofill-Dienst aktiv ist, und führt zur nötigen Einstellung in Chrome.
 - Speichern anbieten, wenn ein Passwort neu ist oder sich geändert hat.
 - Prüfen: Chrome mit eingeschaltetem „Autofill mit einem anderen Dienst“, Firefox (nicht belegt, ob es geht), drei Apps und eine Test-App mit gleichem Namen, aber anderer Signatur.
 - Bei jedem neuen Browser auf der Liste die Signatur aus dem Play Store nachprüfen.
@@ -57,4 +66,4 @@ Teil 3 und 4 hängen nicht voneinander ab. Nach Teil 2 testet Timo zum ersten Ma
 
 ## Nicht im MVP
 
-Alles aus der Prio-Liste in `clearpass-funktionen.md`, vor allem Einmalcodes anzeigen, Schlüsseldatei, Bildschirmschutz, Passkeys und mehrere Tresore. Verlangt ein Tresor eine Schlüsseldatei, lässt er sich in 1.0 nicht öffnen. Die Fehlermeldung nennt das als möglichen Grund.
+Alles aus der Prio-Liste in `clearpass-funktionen.md`, vor allem Einmalcodes anzeigen, Schlüsseldatei, Passkeys und mehrere Tresore. Verlangt ein Tresor eine Schlüsseldatei, lässt er sich in 1.0 nicht öffnen. Die Fehlermeldung nennt das als möglichen Grund.
