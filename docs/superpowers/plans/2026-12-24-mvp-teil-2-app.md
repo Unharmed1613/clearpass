@@ -97,7 +97,7 @@ class SafVaultFile(private val resolver: ContentResolver, val uri: Uri, private 
 }
 ```
 
-- [ ] **Step 1:** Zweig `teil-2-app` anlegen. Tests schreiben; der Test-Provider kann Inhalte liefern, Ausnahmen werfen und hängen:
+- [x] **Step 1:** Zweig `teil-2-app` anlegen. Tests schreiben; der Test-Provider kann Inhalte liefern, Ausnahmen werfen und hängen:
 
 ```kotlin
 @Test fun readsAndWrites()
@@ -108,10 +108,10 @@ class SafVaultFile(private val resolver: ContentResolver, val uri: Uri, private 
 @Test fun hangingProviderTimesOut()               // timeoutMillis = 500 -> IOException within 2 s
 ```
 
-- [ ] **Step 2:** `SafVaultFileTest` laufen lassen → FAIL.
-- [ ] **Step 3:** Umsetzen. Schreiben mit `openFileDescriptor(uri, "rwt")`, bei `IllegalArgumentException`, `UnsupportedOperationException` oder `FileNotFoundException` einmal mit `"wt"`, danach `flush` und, wo der Provider es zulässt, `fd.sync()`. `accessLost` ist wahr bei `SecurityException`, bei `FileNotFoundException` und wenn der dauerhafte Zugriff nicht mehr in `persistedUriPermissions` steht. Zeitlimit über `CancellationSignal` und einen eigenen Thread, denn `VaultStore` ruft in `NonCancellable` auf.
-- [ ] **Step 4:** Tests → PASS. Commit `feat: read and write the vault file through Android's file access`.
-- [ ] **Step 5:** `CloudProbeActivity` (nur Debug): Datei anlegen oder wählen, dann schreiben und sofort sowie nach 5 und 30 Sekunden zurücklesen; zeigt Dauer, Größe, SHA-256-Anfang und Art der Ausnahme. Inhalt: Zufallsbytes, kein Tresor.
+- [x] **Step 2:** `SafVaultFileTest` laufen lassen → FAIL.
+- [x] **Step 3:** Umsetzen. Schreiben mit `openFileDescriptor(uri, "rwt")`, bei `IllegalArgumentException`, `UnsupportedOperationException` oder `FileNotFoundException` einmal mit `"wt"`, danach `flush` und, wo der Provider es zulässt, `fd.sync()`. `accessLost` ist wahr bei `SecurityException`, bei `FileNotFoundException` und wenn der dauerhafte Zugriff nicht mehr in `persistedUriPermissions` steht. Zeitlimit über `CancellationSignal` und einen eigenen Thread, denn `VaultStore` ruft in `NonCancellable` auf.
+- [x] **Step 4:** Tests → PASS. Commit `feat: read and write the vault file through Android's file access`.
+- [x] **Step 5:** `CloudProbeActivity` (nur Debug): Datei anlegen oder wählen, dann schreiben und sofort sowie nach 5 und 30 Sekunden zurücklesen; zeigt Dauer, Größe, SHA-256-Anfang und Art der Ausnahme. Inhalt: Zufallsbytes, kein Tresor.
 - [ ] **Step 6:** Mit Koofr, Nextcloud, Google Drive und einem Ordner auf dem Gerät je diese Fälle prüfen und als Tabelle in `clearpass-versuch-cloud.md` festhalten:
 
 | Fall | Gut ist |
@@ -150,7 +150,7 @@ suspend fun moveTo(candidate: VaultFile, filePassword: String? = null): FileMatc
 suspend fun close()
 ```
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun createWritesAndOpensAgain()
@@ -168,11 +168,11 @@ suspend fun close()
 @Test fun closeWaitsForRunningSave()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen:
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen:
   - `create`: Datei lesen, nur bei 0 Bytes weiter; `pending` setzen, dann der normale Weg mit `leftEmpty = true`.
   - `changeMasterPassword`: erst `saveNow`; nur nach `Saved` Zugangsdaten und `masterKeyChanged` neu setzen, neue Schlüssel-Zufallswerte, dann schreiben. `pending` behält bis zur Bestätigung den Stand mit dem alten Passwort. Hat sich die Datei zwischen beiden Schritten geändert, von vorn, höchstens 3 Mal.
   - `moveTo`: `SAME`, wenn die Wurzelordner dieselbe UUID haben oder mindestens ein Eintrag dieselbe UUID hat.
-- [ ] **Step 4:** Alle `VaultStoreTest` → PASS. Commit `feat: create vaults, change the master password, move to another file`.
+- [x] **Step 4:** Alle `VaultStoreTest` → PASS. Commit `feat: create vaults, change the master password, move to another file`.
 
 ### Task 3: Einstellungen und Regeln fürs Entsperren
 
@@ -201,7 +201,7 @@ enum class PasswordReason { NOT_SET_UP, RESTARTED, TWO_WEEKS, CLOCK_CHANGED }
 fun passwordNeeded(settings: AppSettings, now: Instant, bootCount: Int): PasswordReason?
 ```
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun fingerprintIsEnoughWithinTwoWeeks()    // 13 days 23 h -> null
@@ -213,7 +213,7 @@ fun passwordNeeded(settings: AppSettings, now: Instant, bootCount: Int): Passwor
 @Test fun brokenSettingsFileFallsBackToDefaults() // no crash; the vault can be picked again
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen; Boot-Zähler aus `Settings.Global.BOOT_COUNT`. **Step 4:** → PASS. Commit `feat: settings and rules for the fingerprint`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen; Boot-Zähler aus `Settings.Global.BOOT_COUNT`. **Step 4:** → PASS. Commit `feat: settings and rules for the fingerprint`.
 
 ### Task 4: Session
 
@@ -274,7 +274,7 @@ class VaultSession(scope: CoroutineScope, private val settings: SettingsStore, p
 - Eine Instanz von `VaultStore` je Ort, nie zwei gleichzeitig auf denselben Dateien.
 - Nur ein Entsperren mit Hauptpasswort setzt `lastPasswordUnlock` und `lastPasswordBoot`.
 
-- [ ] **Step 1:** Tests schreiben, mit `FakeVaultFile`, `FakeSettings` und `runTest`:
+- [x] **Step 1:** Tests schreiben, mit `FakeVaultFile`, `FakeSettings` und `runTest`:
 
 ```kotlin
 @Test fun createConnectUnlockLock()                    // states in order; Locked holds no Vault
@@ -294,7 +294,7 @@ class VaultSession(scope: CoroutineScope, private val settings: SettingsStore, p
 @Test fun disconnectLeavesFileAlone()                  // file.content identical, dir gone, settings.location == null
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: keep the open vault and save in the background`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: keep the open vault and save in the background`.
 
 ### Task 5: Automatisch sperren
 
@@ -312,7 +312,7 @@ class AutoLock(private val scope: CoroutineScope, private val elapsed: () -> Lon
 }
 ```
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun locksOneMinuteAfterLeaving()            // 59 s open, 60 s locked
@@ -323,8 +323,8 @@ class AutoLock(private val scope: CoroutineScope, private val elapsed: () -> Lon
 @Test fun zeroSecondsLocksOnLeaving()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. `ClearPassApp` baut Einstellungen, Session und `AutoLock`, zählt gestartete Activities (`ActivityLifecycleCallbacks`; ein Drehen zählt nicht als Verlassen) und empfängt `ACTION_SCREEN_OFF` zur Laufzeit. `onShown` läuft in `onActivityPreStarted` beziehungsweise vor Android 10 am Anfang von `onStart`.
-- [ ] **Step 4:** → PASS. Commit `feat: lock automatically`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. `ClearPassApp` baut Einstellungen, Session und `AutoLock`, zählt gestartete Activities (`ActivityLifecycleCallbacks`; ein Drehen zählt nicht als Verlassen) und empfängt `ACTION_SCREEN_OFF` zur Laufzeit. `onShown` läuft in `onActivityPreStarted` beziehungsweise vor Android 10 am Anfang von `onStart`.
+- [x] **Step 4:** → PASS. Commit `feat: lock automatically`.
 
 **Bekannte Grenze:** Friert Android die App ein, bleibt der Tresor bis zum nächsten Aufwachen im Arbeitsspeicher, ist aber nicht erreichbar. Zeichenketten lassen sich in Java nicht zuverlässig überschreiben. Beides in ADR 0004 festhalten (Task 12).
 
@@ -336,7 +336,7 @@ class AutoLock(private val scope: CoroutineScope, private val elapsed: () -> Lon
 
 Ein Zeitgeber allein reicht nicht, weil Android die App nach dem Verlassen einfriert. Deshalb hält ein kurzer Vordergrunddienst (`foregroundServiceType="shortService"`, Berechtigung `FOREGROUND_SERVICE`) die App bis zum Leeren wach. Er zeigt „Zwischenablage wird gleich geleert“ mit dem Knopf „Jetzt leeren“. Die Berechtigung für Benachrichtigungen fragt clearpass nicht ab, der Dienst läuft auch ohne.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun marksSecretsAsSensitive()        // ClipDescription.EXTRA_IS_SENSITIVE == true (key as text below API 33)
@@ -345,7 +345,7 @@ Ein Zeitgeber allein reicht nicht, weil Android die App nach dem Verlassen einfr
 @Test fun userNameIsClearedToo()           // sensitive == false, same timer
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen: `clearPrimaryClip()` ab API 28, davor leerer Text. Sperren leert nicht vorzeitig, sonst ließe sich nach dem Wechsel in eine andere App nichts einfügen.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen: `clearPrimaryClip()` ab API 28, davor leerer Text. Sperren leert nicht vorzeitig, sonst ließe sich nach dem Wechsel in eine andere App nichts einfügen.
 - [ ] **Step 4:** → PASS. Von Hand: kopieren, Startbildschirm, `adb -s emulator-5582 shell am freeze eu.clearpass.app.debug` darf das Leeren nach 30 Sekunden nicht verhindern; schlägt der Befehl wegen des Dienstes fehl, ist das ebenfalls in Ordnung. Commit `feat: copy and clear the clipboard`.
 
 **Folge:** Hat der Nutzer in den 30 Sekunden in einer anderen App etwas Neues kopiert, wird auch das geleert. Im Hintergrund darf clearpass die Zwischenablage nicht lesen und kann es nicht unterscheiden.
@@ -372,8 +372,8 @@ sealed interface FingerprintResult {
 }
 ```
 
-- [ ] **Step 1:** Test: Schlüsseleigenschaften über `KeyInfo` prüfen (`isUserAuthenticationRequired`, `isInvalidatedByBiometricEnrollment`, nur Biometrie, keine Gültigkeitsdauer) und dass Verschlüsseln ohne Bestätigung `UserNotAuthenticatedException` wirft. Hat der Emulator keinen Finger angelernt, `assumeTrue` überspringen und das melden.
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen: AES-256-GCM im `AndroidKeyStore`, je Bestätigung ein `CryptoObject`. StrongBox versuchen, sonst ohne. `KeyPermanentlyInvalidatedException` und `UnrecoverableKeyException` → `Invalidated`, dazu Schlüssel löschen. Bei jedem neuen `seal` einen neuen Schlüssel erzeugen.
+- [x] **Step 1:** Test: Schlüsseleigenschaften über `KeyInfo` prüfen (`isUserAuthenticationRequired`, `isInvalidatedByBiometricEnrollment`, nur Biometrie, keine Gültigkeitsdauer) und dass Verschlüsseln ohne Bestätigung `UserNotAuthenticatedException` wirft. Hat der Emulator keinen Finger angelernt, `assumeTrue` überspringen und das melden.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen: AES-256-GCM im `AndroidKeyStore`, je Bestätigung ein `CryptoObject`. StrongBox versuchen, sonst ohne. `KeyPermanentlyInvalidatedException` und `UnrecoverableKeyException` → `Invalidated`, dazu Schlüssel löschen. Bei jedem neuen `seal` einen neuen Schlüssel erzeugen.
 - [ ] **Step 4:** → PASS. Commit `feat: unlock with a fingerprint`. Das Anlernen eines Fingers im Emulator braucht eine Displaysperre: vorher Timo fragen, denn dort ist sein Konto angemeldet; danach zurückstellen.
 
 ### Task 8: Fenster, Wege und Bausteine
@@ -395,7 +395,7 @@ fun Activity.protectScreen()                            // debug and release var
 @Composable fun PasswordField(state: TextFieldState, label: String, onDone: () -> Unit, error: String? = null)
 ```
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun backReturnsToFolderAndEndsAtRoot()
@@ -405,8 +405,8 @@ fun Activity.protectScreen()                            // debug and release var
 @Test fun rotationKeepsScreenAndDraft()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. `MainActivity` wird `FragmentActivity` (nötig für `BiometricPrompt`), meldet `onUserInteraction` an `AutoLock` und zeigt je `SessionState` Einrichtung, Entsperren oder Tresor. Nach dem Entsperren ist man wieder dort, wo man war; nur der Bearbeiten-Bildschirm ist zu. Die Debug-Fassung von `protectScreen` lässt `FLAG_SECURE` weg, wenn die App mit `--ez screenshots true` gestartet wurde. Die Release-Fassung liest diesen Wert nicht.
-- [ ] **Step 4:** → PASS. Commit `feat: app window and navigation`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. `MainActivity` wird `FragmentActivity` (nötig für `BiometricPrompt`), meldet `onUserInteraction` an `AutoLock` und zeigt je `SessionState` Einrichtung, Entsperren oder Tresor. Nach dem Entsperren ist man wieder dort, wo man war; nur der Bearbeiten-Bildschirm ist zu. Die Debug-Fassung von `protectScreen` lässt `FLAG_SECURE` weg, wenn die App mit `--ez screenshots true` gestartet wurde. Die Release-Fassung liest diesen Wert nicht.
+- [x] **Step 4:** → PASS. Commit `feat: app window and navigation`.
 
 ### Task 9: Einrichten und Entsperren
 
@@ -432,7 +432,7 @@ fun Activity.protectScreen()                            // debug and release var
 | `Unreachable` | „Die Datei ist gerade nicht erreichbar. Prüfe die Verbindung und die App deines Cloud-Anbieters.“ |
 | Fingerabdruck ungültig | „Auf dem Gerät hat sich ein Fingerabdruck geändert. Gib zur Sicherheit dein Hauptpasswort ein.“ |
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun createNeedsMatchingPasswordsAndConsent()     // button disabled until both; empty password never allowed
@@ -443,7 +443,7 @@ fun Activity.protectScreen()                            // debug and release var
 @Test fun reasonForPasswordIsShown()                   // RESTARTED, TWO_WEEKS
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: create, open and unlock a vault`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: create, open and unlock a vault`.
 
 ### Task 10: Tresor, Eintrag, Generator
 
@@ -460,7 +460,7 @@ fun Activity.protectScreen()                            // debug and release var
 - **Papierkorb:** zurückholen, endgültig löschen, leeren; die letzten beiden mit Rückfrage, die sagt, dass es nicht rückgängig geht.
 - **Generator:** Umschalter Passwort oder Wortfolge; Länge 8 bis 128, Zeichenarten, ähnliche Zeichen weglassen; 4 bis 12 Wörter, Trennzeichen, Großschreibung, Liste Englisch oder Deutsch (Vorgabe nach App-Sprache). Die letzte gewählte Zeichenart lässt sich nicht abschalten.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun sortsByLanguageRulesAndHidesBin()        // de: "Äpfel" between "Apfel" and "Birne"
@@ -476,7 +476,7 @@ fun Activity.protectScreen()                            // debug and release var
 @Test fun thousandEntriesScroll()                  // LazyColumn, search result within 1 s
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. Suche und Listen außerhalb des Hauptthreads rechnen. **Step 4:** → PASS. Commits je Bereich: `feat: browse and search the vault`, `feat: view and edit entries`, `feat: password generator screen`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. Suche und Listen außerhalb des Hauptthreads rechnen. **Step 4:** → PASS. Commits je Bereich: `feat: browse and search the vault`, `feat: view and edit entries`, `feat: password generator screen`.
 
 ### Task 11: Hinweise zum Abgleich
 
@@ -503,7 +503,7 @@ fun Activity.protectScreen()                            // debug and release var
 
 **Schneller entsperren:** einmal nach dem Entsperren, wenn `isSlow`. Text nennt gemessene und erwartete Sekunden und sagt: „Ein schwaches Hauptpasswort ist dann weniger geschützt.“ Ablehnen setzt `fasterUnlockDeclined`. Nach Zustimmung `withFasterUnlock(roundsFor(measure(), MIN_ROUNDS))` speichern.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun everyKeepReasonHasTextAndButton()          // loops over KeepReason.entries
@@ -515,7 +515,7 @@ fun Activity.protectScreen()                            // debug and release var
 @Test fun returningToAppRetriesWaitingSave()
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: tell the user about the state of the file`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. **Step 4:** → PASS. Commit `feat: tell the user about the state of the file`.
 
 ### Task 12: Einstellungen, Sicherungen, Lizenzen
 
@@ -536,7 +536,7 @@ class BackupFolder(private val resolver: ContentResolver, private val treeUri: U
 - **Sicherungen:** Liste mit Zeitpunkt, „Kopie speichern unter …“, Ordner wählen. Hinweis: „Ohne eigenen Ordner sind die Kopien weg, wenn du clearpass deinstallierst.“ Ein Fehler im Ordner verhindert nie das Speichern des Tresors, er steht nur hier.
 - **Lizenzen:** Alles aus `docs/third-party.md` mit vollem Lizenztext. Vorher ergänzen: die aus Bouncy Castle übernommenen Dateien in kotpass, DataStore, Biometric, Material Symbols. Lizenztexte an der Quelle nachlesen, nicht aus dem Gedächtnis.
 
-- [ ] **Step 1:** Tests schreiben:
+- [x] **Step 1:** Tests schreiben:
 
 ```kotlin
 @Test fun mirrorKeepsTenAndForeignFiles()        // 12 copies, plus "urlaub.kdbx" -> 10 copies and "urlaub.kdbx"
@@ -548,7 +548,7 @@ class BackupFolder(private val resolver: ContentResolver, private val treeUri: U
 @Test fun licensesNameEveryThirdParty()          // kotpass, Bouncy Castle, Okio, EFF, dys2p, AndroidX
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** Umsetzen. ADR 0004: was Sperren schützt und was nicht, der Weg des Hauptpassworts beim Fingerabdruck, Grenzen im Arbeitsspeicher, Entwurf beim Sperren. **Step 4:** → PASS. Commit `feat: settings, backups and licenses`.
+- [x] **Step 2:** → FAIL. **Step 3:** Umsetzen. ADR 0004: was Sperren schützt und was nicht, der Weg des Hauptpassworts beim Fingerabdruck, Grenzen im Arbeitsspeicher, Entwurf beim Sperren. **Step 4:** → PASS. Commit `feat: settings, backups and licenses`.
 
 ### Task 13: Gesamtprüfung
 
