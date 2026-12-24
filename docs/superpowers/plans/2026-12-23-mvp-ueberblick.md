@@ -7,7 +7,7 @@ Das MVP wird in fünf Teilen gebaut. Jeder Teil ist für sich testbar und bekomm
 | Teil | Ergebnis | Plan |
 | --- | --- | --- |
 | 1 Tresorkern | Öffnen, ändern, zusammenführen und sicher speichern, ohne Oberfläche, mit Tests auf dem PC | [Teil 1](2026-12-23-mvp-teil-1-tresorkern.md) |
-| 2 App | Die App ist benutzbar: Tresor anlegen oder öffnen, Einträge und Ordner verwalten, sperren, kopieren | folgt |
+| 2 App | Die App ist benutzbar: Tresor anlegen oder öffnen, Einträge und Ordner verwalten, sperren, kopieren | [Teil 2](2026-12-24-mvp-teil-2-app.md) |
 | 3 Ausfüllen | Autofill in Apps und Chrome, Speichern nach der Anmeldung | folgt |
 | 4 Import | Übernahme aus Bitwarden, Chrome und Firefox | folgt |
 | 5 Veröffentlichung | 15 weitere Sprachen, Selbstprüfung, Play Store | folgt |
