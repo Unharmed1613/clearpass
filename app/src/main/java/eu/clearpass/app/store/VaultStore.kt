@@ -358,6 +358,25 @@ class VaultStore internal constructor(
         saveNow(state, acceptUnknownLoss = false)
     }
 
+    /** Puts a backup into a new file, byte for byte. Throws [VaultException], or [FileNotEmptyException] and then changes nothing. */
+    suspend fun restore(backup: ByteArray, masterPassword: String): SaveResult = exclusive {
+        check(current == null && storage.base == null && storage.pending == null) { "There already is a vault" }
+        val state = VaultCodec.decode(backup, VaultCodec.credentials(masterPassword)).asState()
+        val there = readFile()
+        if (there?.isNotEmpty() == true) throw FileNotEmptyException()
+        storage.pending = backup
+        current = state
+        attempt = backup
+        when {
+            there == null -> SaveResult.KeptOnDevice(state, KeepReason.UNREACHABLE)
+            !write(backup) -> SaveResult.KeptOnDevice(state, KeepReason.WRITE_NOT_CONFIRMED)
+            else -> {
+                confirmed(state, backup)
+                SaveResult.Saved(state, emptyList())
+            }
+        }
+    }
+
     /** Whether [masterPassword] is the one of the open vault, or else opens the last known state on the device. */
     suspend fun checkPassword(masterPassword: String): Boolean = exclusive {
         val credentials = VaultCodec.credentials(masterPassword)

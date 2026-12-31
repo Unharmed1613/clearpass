@@ -37,6 +37,7 @@ class DataStoreSettingsTest {
             location = VaultLocation("content://x/1", "Mein Tresor.kdbx", "abc"), lockAfterLeavingSeconds = 0, lockOnScreenOff = false,
             lockAfterIdleSeconds = 900, clearClipboardSeconds = 120, sealedPassword = SealedPassword(byteArrayOf(1, -2), byteArrayOf(3, 0, -4)),
             lastPasswordUnlock = Instant.ofEpochMilli(1_800_000_000_123), lastPasswordBoot = 12, fasterUnlockDeclined = true, backupFolder = "content://y",
+            googleBackup = true,
             neverFill = setOf("web:bank.example", "app:com.bank"),
         )
         opened { it.update { all } }

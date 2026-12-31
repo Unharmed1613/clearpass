@@ -102,7 +102,9 @@ dependencies {
     implementation(libs.kotpass)
     implementation(libs.okio)
     implementation(libs.coroutines.core)
-    // Reads the export of Bitwarden.
+    // Signs in to Google Drive.
+    implementation(libs.play.services.auth)
+    // Reads the export of Bitwarden and the answers of the cloud services.
     implementation(libs.serialization.json)
 
     testImplementation(libs.junit)

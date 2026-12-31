@@ -30,6 +30,9 @@ class VaultStorage(private val dir: File, private val maxBackups: Int = 10) {
         get() = read(pendingFile)
         set(value) = write(pendingFile, value)
 
+    /** The newest state on the device, whether or not it has reached the file. */
+    val latest: ByteArray? get() = pending ?: base
+
     /** Keeps a copy, unless it is the same as the newest one. Drops the oldest copies once the new one is safe. */
     fun addBackup(bytes: ByteArray, now: Instant) {
         val existing = copies()

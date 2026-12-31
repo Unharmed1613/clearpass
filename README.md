@@ -12,7 +12,7 @@ Planned for version 1.0:
 - Sync through the vault file in a cloud folder, merging changes from phone and computer
 - History, recycle bin and backup copies
 - Import from Bitwarden, Chrome and Firefox
-- No internet permission
+- Encrypted backups to your own Koofr, Google Drive or Dropbox account, off until you connect one. clearpass uses the internet for nothing else.
 
 Terms are defined in [GLOSSARY.md](GLOSSARY.md), decisions are recorded in [docs/adr](docs/adr).
 

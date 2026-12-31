@@ -4,6 +4,9 @@ import android.net.Uri
 import eu.clearpass.app.security.Fingerprint
 import eu.clearpass.app.autofill.AutofillSetup
 import eu.clearpass.app.autofill.WaitingLogins
+import eu.clearpass.app.backup.VaultCopy
+import eu.clearpass.app.cloud.CloudBackup
+import eu.clearpass.app.cloud.GoogleAccess
 import eu.clearpass.app.session.VaultSession
 import eu.clearpass.app.settings.SettingsStore
 import eu.clearpass.app.settings.VaultLocation
@@ -42,6 +45,12 @@ class Services(
     val backups: (VaultLocation) -> List<BackupCopy>,
     val saveBackup: suspend (copy: BackupCopy, to: Uri) -> Boolean,
     val backupFailed: StateFlow<Boolean>,
+    /** Writes the newest state to a file of its own. False if it is not completely there afterwards. */
+    val exportVault: suspend (vault: VaultLocation, to: Uri) -> Boolean,
+    val cloud: CloudBackup,
+    val google: GoogleAccess,
+    /** The copy that Android brought back from its own backup, if there is one. */
+    val googleCopy: suspend () -> VaultCopy?,
     /** How much work unlocking may take on this device. */
     val measureRounds: suspend () -> Long,
     val measureUnlock: suspend (Vault) -> Long,

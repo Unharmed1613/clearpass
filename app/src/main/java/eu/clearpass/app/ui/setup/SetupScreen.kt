@@ -3,6 +3,7 @@ package eu.clearpass.app.ui.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ private val pickedSaver = listSaver<Picked?, Any>(
 @Composable
 fun SetupScreen(services: Services) {
     var picked by rememberSaveable(stateSaver = pickedSaver) { mutableStateOf(null) }
+    var restoring by rememberSaveable { mutableStateOf(false) }
     var readOnly by rememberSaveable { mutableStateOf(false) }
     fun use(uri: android.net.Uri, isNew: Boolean) {
         services.scope.launch {
@@ -65,6 +68,10 @@ fun SetupScreen(services: Services) {
         picked = null
     }
 
+    if (restoring) {
+        RestoreScreen(services) { restoring = false }
+        return
+    }
     val current = picked
     if (current != null) {
         if (current.isNew) CreateVaultScreen(services, current.location, ::leave) else OpenVaultScreen(services, current.location, ::leave)
@@ -81,6 +88,7 @@ fun SetupScreen(services: Services) {
             if (readOnly) ErrorText(R.string.file_read_only)
             ClearButton(stringResource(R.string.setup_create), { create("clearpass.kdbx") })
             ClearOutlinedButton(stringResource(R.string.setup_open), open)
+            TextButton({ restoring = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_restore)) }
             Text(stringResource(R.string.setup_where), style = MaterialTheme.typography.bodyMedium)
         }
     }

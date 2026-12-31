@@ -23,7 +23,7 @@ class ImportTest : UiTest() {
 
     private fun choose(content: String?, button: Int = R.string.import_choose) {
         pick = Uri.parse("content://test/export")
-        if (content != null) exports["content://test/export"] = content
+        if (content != null) exports["content://test/export"] = content.toByteArray()
         scrollAndTap(button)
     }
 

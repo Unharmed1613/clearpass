@@ -25,6 +25,8 @@ data class AppSettings(
     val lastPasswordBoot: Int? = null,
     val fasterUnlockDeclined: Boolean = false,
     val backupFolder: String? = null,
+    /** Whether Android may keep a copy of the vault with Google. */
+    val googleBackup: Boolean = false,
     /** Apps and websites that clearpass keeps out of, see [eu.clearpass.app.autofill.FillTarget.key]. */
     val neverFill: Set<String> = emptySet(),
 ) {

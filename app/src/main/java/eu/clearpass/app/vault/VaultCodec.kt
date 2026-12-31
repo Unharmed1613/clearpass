@@ -57,10 +57,13 @@ object VaultCodec {
         )
     }
 
+    /** Whether it looks like a vault file. Only opening it tells for sure. */
+    fun isVault(bytes: ByteArray): Boolean = bytes.size >= MIN_FILE_SIZE && intAt(bytes, 0) == SIGNATURE
+
     /** Slow on purpose, like every unlock. */
     fun decode(bytes: ByteArray, credentials: Credentials): Vault {
         // kotpass reads the whole header before it looks at the signature, so check that first.
-        if (bytes.size < MIN_FILE_SIZE || intAt(bytes, 0) != SIGNATURE) throw VaultException(OpenError.NotAVault)
+        if (!isVault(bytes)) throw VaultException(OpenError.NotAVault)
         val major = intAt(bytes, 8) ushr 16
         if (intAt(bytes, 4) != SIGNATURE_KDBX || major !in 3..4) throw VaultException(OpenError.UnsupportedVersion)
 

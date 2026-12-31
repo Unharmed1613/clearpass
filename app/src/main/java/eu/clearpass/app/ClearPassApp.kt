@@ -10,7 +10,19 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import eu.clearpass.app.autofill.AndroidAutofillSetup
+import eu.clearpass.app.backup.BackupTrigger
+import eu.clearpass.app.backup.GoogleBackup
 import eu.clearpass.app.clipboard.SecretClipboard
+import eu.clearpass.app.cloud.CloudBackup
+import eu.clearpass.app.cloud.CloudBackupJob
+import eu.clearpass.app.cloud.CloudConfig
+import eu.clearpass.app.cloud.CurrentVault
+import eu.clearpass.app.cloud.HttpsTransport
+import eu.clearpass.app.cloud.KeystoreSealer
+import eu.clearpass.app.cloud.LinkStore
+import eu.clearpass.app.cloud.OAuth
+import eu.clearpass.app.cloud.PlayGoogleAccess
+import eu.clearpass.app.cloud.vaultId
 import eu.clearpass.app.security.FingerprintKey
 import eu.clearpass.app.session.AutoLock
 import eu.clearpass.app.session.BackupMirror
@@ -33,6 +45,7 @@ import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,11 +65,13 @@ class ClearPassApp : Application() {
         val files = PersistedFiles(contentResolver)
         val clipboard = SecretClipboard(this)
         fun storage(location: VaultLocation) = VaultStorage(folder(location))
+        val google = GoogleBackup(File(filesDir, GoogleBackup.FOLDER), store) { storage(it).base }
         val places = object : VaultPlaces {
             override fun store(location: VaultLocation) = VaultStore(file(location), storage(location), clock)
             override fun file(location: VaultLocation) = SafVaultFile(contentResolver, Uri.parse(location.uri))
             override fun deleteCopies(location: VaultLocation) {
                 folder(location).deleteRecursively()
+                google.delete()
             }
             override fun release(uri: String) = files.release(uri)
         }
@@ -79,10 +94,37 @@ class ClearPassApp : Application() {
         val mirror = BackupMirror(scope, session, store) { folder, location ->
             BackupFolder(contentResolver, Uri.parse(folder)).mirror(withContext(Dispatchers.IO) { storage(location).backups() })
         }
+        val playServices = PlayGoogleAccess(this)
+        val cloud = CloudBackup(
+            CloudConfig.REGISTERED, LinkStore(File(noBackupFilesDir, "cloud-links"), KeystoreSealer),
+            OAuth(CloudConfig.REGISTERED, packageName, HttpsTransport, clock::millis), playServices, HttpsTransport,
+            vault = {
+                withContext(Dispatchers.IO) {
+                    // What the vault file has for certain, not what may still change.
+                    store.data.first().location?.let { at -> storage(at).base?.let { CurrentVault(vaultId(at.dir), it) } }
+                }
+            },
+            clock, schedule = { CloudBackupJob.schedule(this) }, cancelScheduled = { CloudBackupJob.cancel(this) },
+        )
+        BackupTrigger(scope, session, store) {
+            cloud.changed()
+            google.refresh()
+        }
         services = Services(
             scope, session, store, FingerprintKey(this), files, clock, bootCount,
             copy = { text, sensitive -> clipboard.copy(text, sensitive, settings.clearClipboardSeconds) },
             backups = { storage(it).backups() }, saveBackup = ::saveBackup, backupFailed = mirror.failed,
+            exportVault = { location, to ->
+                val bytes = withContext(Dispatchers.IO) { storage(location).latest }
+                val file = SafVaultFile(contentResolver, to)
+                try {
+                    if (bytes != null) file.write(bytes)
+                    bytes != null && file.read().contentEquals(bytes)
+                } catch (_: IOException) {
+                    false
+                }
+            },
+            cloud = cloud, google = playServices, googleCopy = google::read,
             measureRounds = { withContext(Dispatchers.Default) { KdfTuning.roundsFor(KdfTuning.measure(), KdfTuning.MIN_ROUNDS) } },
             measureUnlock = { vault -> withContext(Dispatchers.Default) { vault.measureUnlock() } },
             pickerOpened = { autoLock.pickerOpened() }, autofill = AndroidAutofillSetup(this),

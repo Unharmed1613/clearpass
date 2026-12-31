@@ -141,6 +141,19 @@ class VaultSessionTest {
         assertNull(settings.now.location)
     }
 
+    @Test fun restoredVaultIsOpenAndInFile() = runTest {
+        val backup = file.content
+        file.content = ByteArray(0)
+        val session = session()
+        assertEquals(UnlockResult.Failed(OpenError.WrongPasswordOrDamaged), session.restore(location, backup, "falsch"))
+        assertEquals(SessionState.NoVault, session.state.value)
+        assertEquals(UnlockResult.Ok, session.restore(location, backup, TestVaults.PASSWORD))
+        assertEquals(SyncState.InFile, session.open.sync)
+        assertEquals("a0", session.secret())
+        assertArrayEquals(backup, file.content)
+        assertEquals(location, settings.now.location)
+    }
+
     @Test fun failedConnectKeepsNothing() = runTest {
         val session = session()
         assertEquals(UnlockResult.Failed(OpenError.WrongPasswordOrDamaged), session.connect(location, "falsch"))

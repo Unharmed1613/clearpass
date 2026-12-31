@@ -94,6 +94,13 @@ class VaultSession(
         show(result.vault, syncAfter(result, store), emptyList())
     }
 
+    /** Like [create], with the content of a backup. */
+    suspend fun restore(location: VaultLocation, backup: ByteArray, masterPassword: String): UnlockResult = add(location) { store ->
+        val result = store.restore(backup, masterPassword)
+        settled = result.vault
+        show(result.vault, syncAfter(result, store), emptyList())
+    }
+
     /** Stores the location only after success. */
     suspend fun connect(location: VaultLocation, masterPassword: String): UnlockResult = add(location) { store -> show(store.open(masterPassword), store) }
 
@@ -432,7 +439,7 @@ class VaultSession(
                 }
             }
             settings.update {
-                it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null)
+                it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null, googleBackup = false)
             }
             store?.close()
             store = null

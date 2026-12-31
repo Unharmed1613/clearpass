@@ -28,6 +28,7 @@ val ThisApp = InfoApp(
         InfoLibrary("Guava ListenableFuture", Apache2),
         InfoLibrary("JSpecify", Apache2),
         InfoLibrary("Okio", Apache2),
+        InfoLibrary("Google Play services (sign-in to Google Drive)", InfoLicense("Android Software Development Kit License", null)),
         InfoLibrary("Protocol Buffers (AndroidX DataStore)", Protobuf),
         // The license asks for the author, the source and what was changed.
         InfoLibrary(

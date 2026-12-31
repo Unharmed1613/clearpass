@@ -46,6 +46,7 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
             lastPasswordBoot = this[LAST_BOOT],
             fasterUnlockDeclined = this[FASTER_DECLINED] ?: default.fasterUnlockDeclined,
             backupFolder = this[BACKUP_FOLDER],
+            googleBackup = this[GOOGLE_BACKUP] ?: default.googleBackup,
             neverFill = this[NEVER_FILL] ?: default.neverFill,
         )
     }
@@ -67,6 +68,7 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
         set(LAST_BOOT, s.lastPasswordBoot)
         set(FASTER_DECLINED, s.fasterUnlockDeclined)
         set(BACKUP_FOLDER, s.backupFolder)
+        set(GOOGLE_BACKUP, s.googleBackup)
         set(NEVER_FILL, s.neverFill.takeIf { it.isNotEmpty() })
     }
 
@@ -84,6 +86,7 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
         val LAST_BOOT = intPreferencesKey("last_password_boot")
         val FASTER_DECLINED = booleanPreferencesKey("faster_unlock_declined")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
+        val GOOGLE_BACKUP = booleanPreferencesKey("google_backup")
         val NEVER_FILL = stringSetPreferencesKey("never_fill")
     }
 }

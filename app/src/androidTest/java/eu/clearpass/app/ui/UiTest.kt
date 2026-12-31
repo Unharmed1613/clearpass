@@ -30,6 +30,16 @@ import eu.clearpass.app.FakeVaultFile
 import eu.clearpass.app.TestVaults
 import eu.clearpass.app.autofill.AutofillSetup
 import eu.clearpass.app.autofill.ChromeState
+import eu.clearpass.app.backup.VaultCopy
+import eu.clearpass.app.cloud.CloudBackup
+import eu.clearpass.app.cloud.CloudConfig
+import eu.clearpass.app.cloud.CloudService
+import eu.clearpass.app.cloud.CurrentVault
+import eu.clearpass.app.cloud.FakeDropbox
+import eu.clearpass.app.cloud.FakeGoogle
+import eu.clearpass.app.cloud.FakeSealer
+import eu.clearpass.app.cloud.LinkStore
+import eu.clearpass.app.cloud.OAuth
 import eu.clearpass.app.security.Fingerprint
 import eu.clearpass.app.security.FingerprintResult
 import eu.clearpass.app.session.BackupMirror
@@ -106,7 +116,8 @@ abstract class UiTest {
     protected var picks = 0
 
     /** What is in files that are only read. */
-    protected val exports = mutableMapOf<String, String>()
+    protected val exports = mutableMapOf<String, ByteArray>()
+    protected var googleCopy: VaultCopy? = null
     protected val released = mutableListOf<String>()
 
     private val places = object : VaultPlaces {
@@ -119,20 +130,38 @@ abstract class UiTest {
     private fun storage(location: VaultLocation) = VaultStorage(File(folder.root, location.dir))
 
     protected val session by lazy { runBlocking(Dispatchers.Main) { VaultSession(scope, settings, Clock.systemUTC(), 1, places) } }
+    protected val dropbox = FakeDropbox()
+    protected val google = FakeGoogle()
+    protected var cloudConfig = CloudConfig(dropboxAppKey = "key", googleRegistered = true)
+    protected var scheduled = 0
+    protected val cloud by lazy {
+        CloudBackup(
+            cloudConfig, LinkStore(File(folder.root, "links"), FakeSealer), OAuth(cloudConfig, "eu.test", dropbox, System::currentTimeMillis), google, dropbox,
+            { settings.now.location?.let { at -> storage(at).base?.let { CurrentVault("00aa11bb", it) } } }, Clock.systemUTC(), { scheduled++ }, {},
+        )
+    }
     protected val services by lazy {
         Services(
             scope, session, settings, fingerprint,
             files = object : PickedFiles {
                 override suspend fun vault(uri: Uri) = VaultLocation(uri.toString(), "Neu.kdbx", "neu").takeIf { "nurlesen" !in uri.toString() }
                 override fun folder(uri: Uri) = true
-                override suspend fun read(uri: Uri) = exports[uri.toString()]?.toByteArray()
+                override suspend fun read(uri: Uri) = exports[uri.toString()]
                 override fun release(uri: String) { released += uri }
             },
             clock = Clock.systemUTC(), bootCount = 1, copy = { text, sensitive -> copied += text to sensitive },
             backups = { storage(it).backups() }, saveBackup = { _: BackupCopy, _: Uri -> true },
+            exportVault = { vault, to -> storage(vault).latest?.let { exports[to.toString()] = it } != null },
             backupFailed = BackupMirror(scope, session, settings) { _, _ -> if (brokenBackupFolder) throw IOException() }.failed,
+            cloud = cloud, google = google, googleCopy = { googleCopy },
             measureRounds = { 3 }, measureUnlock = { unlockMillis }, pickerOpened = {}, autofill = setup,
         )
+    }
+
+    /** As if the user had agreed in the browser. */
+    protected fun signIn() = onMain {
+        val state = cloud.signInPage(CloudService.DROPBOX).substringAfter("&state=").substringBefore("&")
+        cloud.finishSignIn("eu.test://oauth/dropbox?code=c&state=$state")
     }
 
     private val registry = object : ActivityResultRegistryOwner {

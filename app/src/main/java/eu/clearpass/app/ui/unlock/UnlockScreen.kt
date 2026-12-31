@@ -171,10 +171,10 @@ fun UnlockScreen(services: Services, settings: AppSettings, vaultName: String) {
 
 /** [hint] tells why a fingerprint is not enough this time. */
 @Composable
-fun UnlockForm(unlocking: Unlocking, vaultName: String, offerFingerprint: Boolean, hint: Int? = null) {
+fun UnlockForm(unlocking: Unlocking, vaultName: String?, offerFingerprint: Boolean, hint: Int? = null, button: Int = R.string.unlock) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(unlocking.failures) { if (unlocking.failures > 0) focus.requestFocus() }
-    Text(
+    if (vaultName != null) Text(
         vaultName.removeSuffix(".kdbx"), Modifier.semantics { heading() },
         color = LocalClearColors.current.heading, style = MaterialTheme.typography.headlineMedium,
     )
@@ -184,5 +184,5 @@ fun UnlockForm(unlocking: Unlocking, vaultName: String, offerFingerprint: Boolea
     if (offerFingerprint) {
         ClearCard { CheckRow(stringResource(R.string.unlock_next_fingerprint), unlocking.useFingerprintNextTime) { unlocking.useFingerprintNextTime = it } }
     }
-    ClearButton(stringResource(R.string.unlock), unlocking::submit, busy = unlocking.busy)
+    ClearButton(stringResource(button), unlocking::submit, busy = unlocking.busy)
 }

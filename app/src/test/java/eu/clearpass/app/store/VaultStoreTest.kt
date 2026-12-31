@@ -583,6 +583,59 @@ class VaultStoreTest {
         assertEquals(initial.secrets(), decode(file.content).secrets())
     }
 
+    // Restoring a backup
+
+    @Test fun restoredFileIsExactlyTheBackup() = test {
+        val backup = file.content
+        file.content = ByteArray(0)
+        val saved = store.restore(backup, TestVaults.PASSWORD).saved()
+        assertEquals(initial.secrets(), saved.vault.secrets())
+        assertArrayEquals(backup, file.content)
+        store.save(saved.vault.set(a, "a1")).saved()
+        assertEquals(mapOf(a to "a1", b to "b0"), restarted().open().vault.secrets())
+    }
+
+    @Test fun restoringNeverTouchesAFileWithContent() {
+        val before = file.content
+        val backup = VaultCodec.encode(initial.set(a, "alt"))
+        assertThrows(FileNotEmptyException::class.java) { runBlocking { store.restore(backup, TestVaults.PASSWORD) } }
+        assertArrayEquals(before, file.content)
+        assertEquals(0, file.writes)
+        assertNull(storage.pending)
+    }
+
+    @Test fun restoringNeedsThePasswordOfThatTime() {
+        val backup = file.content
+        file.content = ByteArray(0)
+        assertThrows(VaultException::class.java) { runBlocking { store.restore(backup, "falsch") } }
+        assertEquals(0, file.content.size)
+        assertNull(storage.pending)
+        // Trying again has to work.
+        test { store.restore(backup, TestVaults.PASSWORD).saved() }
+    }
+
+    @Test fun restoringOfflineSurvivesARestart() = test {
+        val backup = file.content
+        file.content = ByteArray(0)
+        file.offline = true
+        assertEquals(KeepReason.UNREACHABLE, store.restore(backup, TestVaults.PASSWORD).reason())
+        file.offline = false
+        val again = restarted()
+        again.save(again.open().vault).saved()
+        assertEquals(initial.secrets(), decode(file.content).secrets())
+    }
+
+    @Test fun halfWrittenBackupIsNotCalledSaved() = test {
+        val backup = file.content
+        file.content = ByteArray(0)
+        file.arriving = { it.copyOf(it.size / 2) }
+        val kept = store.restore(backup, TestVaults.PASSWORD)
+        assertEquals(KeepReason.WRITE_NOT_CONFIRMED, kept.reason())
+        file.arriving = { it }
+        store.save(kept.vault).saved()
+        assertEquals(initial.secrets(), decode(file.content).secrets())
+    }
+
     // Changing the master password
 
     @Test fun changedPasswordOpensNewAndNotOld() = test {

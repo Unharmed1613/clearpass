@@ -2,19 +2,23 @@ package eu.clearpass.app.ui
 
 import android.net.Uri
 import android.view.WindowManager
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import eu.clearpass.app.MainActivity
 import eu.clearpass.app.R
 import eu.clearpass.app.TestVaults
+import eu.clearpass.app.allEntries
 import eu.clearpass.app.info.ThisApp
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.session.SyncState
 import eu.clearpass.app.vault.EntryDraft
+import eu.clearpass.app.vault.VaultCodec
 import eu.clearpass.app.vault.addEntry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -105,6 +109,32 @@ class SettingsTest : UiTest() {
         assertArrayEquals(before, file.content)
     }
 
+    @Test fun exportHoldsTheLastChange() {
+        showSettings(Screen.Backups)
+        add()
+        val before = open.vault.allEntries().size
+        pick = Uri.parse("content://test/export")
+        tap(R.string.backup_export)
+        awaitText(R.string.backups_saved)
+        val exported = VaultCodec.decode(exports.getValue("content://test/export"), VaultCodec.credentials(TestVaults.PASSWORD))
+        assertEquals(before, exported.allEntries().size)
+    }
+
+    @Test fun googleBackupIsOffUntilTheUserAgrees() {
+        showSettings(Screen.Backups)
+        assertFalse(settings.now.googleBackup)
+        tap(R.string.google_backup)
+        awaitText(R.string.google_backup_ask)
+        tap(R.string.cancel)
+        assertFalse(settings.now.googleBackup)
+        tap(R.string.google_backup)
+        tap(R.string.switch_on)
+        await { compose.onAllNodes(isOn()).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(settings.now.googleBackup)
+        tap(R.string.google_backup)
+        await { !settings.now.googleBackup }
+    }
+
     @Test fun lostFolderDoesNotBlockSaving() {
         brokenBackupFolder = true
         showSettings(Screen.Backups)
@@ -115,8 +145,10 @@ class SettingsTest : UiTest() {
         add()
         awaitSync(SyncState.InFile)
         await { !isShown(R.string.backups_none) }
-        tap(R.string.backups_save_as)
+        scrollAndTap(R.string.backups_save_as)
         awaitText(R.string.backups_saved)
+        // Where the user is looking, although the page is longer than the screen.
+        node(R.string.backups_saved).assertIsDisplayed()
     }
 
     @Test fun infoPageIsInTheMenuAndNotInTheSettings() {
@@ -136,7 +168,9 @@ class SettingsTest : UiTest() {
         showSettings(Screen.Info)
         scrollAndTap(R.string.info_page_libraries)
         for (name in listOf("kotpass", "Bouncy Castle", "Okio", "EFF", "dys2p", "AndroidX", "kotlinx.coroutines", "Protocol Buffers")) await { isShown(name) }
-        val licenses = ThisApp.libraries.map { it.license }.distinct()
+        val (licenses, withoutText) = ThisApp.libraries.map { it.license }.distinct().partition { it.text != null }
+        // Google does not ship its license as a text for apps.
+        assertEquals(listOf("Android Software Development Kit License"), withoutText.map { it.name })
         for (license in licenses) {
             val text = compose.activity.resources.openRawResource(license.text!!).bufferedReader().use { it.readText() }
             assertTrue(license.name, text.length > 500)

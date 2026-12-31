@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For Android 11 and older. An encrypted copy of the vault, there only while the user wants this backup (GoogleBackup.kt). An include leaves out everything else. -->
+<full-backup-content>
+    <include domain="file" path="google-backup/" />
+</full-backup-content>

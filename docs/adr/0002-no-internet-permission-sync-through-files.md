@@ -1,5 +1,7 @@
 # No internet permission, sync through files
 
+**Partly replaced by [ADR 0005](0005-encrypted-backups-and-the-internet-permission.md):** clearpass has the internet permission since the cloud backup. Sync still works through files as described here.
+
 clearpass 1.0 does not request Android's internet permission. It syncs by opening the vault file in a folder that the cloud provider's own app offers through Android's file picker, so anyone can check that clearpass has no direct way to send passwords anywhere.
 
 ## Considered Options

@@ -30,6 +30,14 @@ class VaultStorageTest {
         assertNull(VaultStorage(dir).pending)
     }
 
+    @Test fun latestIsWhatWasSavedLast() {
+        assertNull(storage.latest)
+        storage.base = byteArrayOf(1)
+        assertArrayEquals(byteArrayOf(1), storage.latest)
+        storage.pending = byteArrayOf(2)
+        assertArrayEquals(byteArrayOf(2), storage.latest)
+    }
+
     @Test fun keepsTenNewestBackups() {
         for (i in 1..12) storage.addBackup(byteArrayOf(i.toByte()), t.plusSeconds(i.toLong()))
         assertEquals((12 downTo 3).toList(), contents())
