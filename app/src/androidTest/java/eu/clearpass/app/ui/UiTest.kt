@@ -9,6 +9,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -26,6 +27,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import eu.clearpass.app.FakeSettings
 import eu.clearpass.app.FakeVaultFile
 import eu.clearpass.app.TestVaults
+import eu.clearpass.app.autofill.AutofillSetup
+import eu.clearpass.app.autofill.ChromeState
 import eu.clearpass.app.security.Fingerprint
 import eu.clearpass.app.security.FingerprintResult
 import eu.clearpass.app.session.BackupMirror
@@ -70,11 +73,19 @@ class FakeFingerprint : Fingerprint {
     override fun forget() { sealed = null }
 }
 
+class FakeAutofillSetup : AutofillSetup {
+    override val supported = true
+    override var active = false
+    override var chrome = ChromeState.OFF
+    override fun appName(packageName: String) = "App $packageName"
+}
+
 /** The whole interface with a vault in memory. Nothing of the installed app is touched. */
 abstract class UiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
 
+    protected val setup = FakeAutofillSetup()
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     protected val settings = FakeSettings()
     protected val fingerprint = FakeFingerprint()
@@ -115,7 +126,7 @@ abstract class UiTest {
             clock = Clock.systemUTC(), bootCount = 1, copy = { text, sensitive -> copied += text to sensitive },
             backups = { storage(it).backups() }, saveBackup = { _: BackupCopy, _: Uri -> true },
             backupFailed = BackupMirror(scope, session, settings) { _, _ -> if (brokenBackupFolder) throw IOException() }.failed,
-            measureRounds = { 3 }, measureUnlock = { unlockMillis }, pickerOpened = {},
+            measureRounds = { 3 }, measureUnlock = { unlockMillis }, pickerOpened = {}, autofill = setup,
         )
     }
 
@@ -131,10 +142,12 @@ abstract class UiTest {
         }
     }
 
-    protected fun show() {
-        val services = services // Created here, because it waits for the main thread.
+    protected fun show() = show { ClearPassUi(services) }
+
+    protected fun show(content: @Composable () -> Unit) {
+        services // Created here, because it waits for the main thread.
         restoration.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) { ClearPassTheme { ClearPassUi(services) } }
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) { ClearPassTheme { content() } }
         }
     }
 

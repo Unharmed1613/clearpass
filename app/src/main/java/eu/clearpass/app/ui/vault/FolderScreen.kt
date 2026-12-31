@@ -172,7 +172,7 @@ fun ItemRow(title: String, details: List<String>, icon: Int?, onClick: (() -> Un
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) = OutlinedTextField(
+fun SearchField(query: String, onChange: (String) -> Unit) = OutlinedTextField(
     query, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     placeholder = { Text(stringResource(R.string.search)) },
     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },

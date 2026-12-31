@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import eu.clearpass.app.autofill.AndroidAutofillSetup
 import eu.clearpass.app.clipboard.SecretClipboard
 import eu.clearpass.app.security.FingerprintKey
 import eu.clearpass.app.session.AutoLock
@@ -84,7 +85,7 @@ class ClearPassApp : Application() {
             backups = { storage(it).backups() }, saveBackup = ::saveBackup, backupFailed = mirror.failed,
             measureRounds = { withContext(Dispatchers.Default) { KdfTuning.roundsFor(KdfTuning.measure(), KdfTuning.MIN_ROUNDS) } },
             measureUnlock = { vault -> withContext(Dispatchers.Default) { vault.measureUnlock() } },
-            pickerOpened = { autoLock.pickerOpened() },
+            pickerOpened = { autoLock.pickerOpened() }, autofill = AndroidAutofillSetup(this),
         )
     }
 

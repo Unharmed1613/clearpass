@@ -30,12 +30,13 @@ fun Entry.toDraft() = EntryDraft(
     password = fields.password?.content.orEmpty(), url = fields.url?.content.orEmpty(), notes = fields.notes?.content.orEmpty(),
 )
 
-fun Vault.addEntry(folderId: UUID, draft: EntryDraft, now: Instant): Pair<Vault, UUID> {
+/** [more]: fields the user does not edit directly. */
+fun Vault.addEntry(folderId: UUID, draft: EntryDraft, now: Instant, more: Map<String, String> = emptyMap()): Pair<Vault, UUID> {
     requireFolder(folderId)
     val time = now.inFile()
     val protected = db.content.meta.memoryProtection.map { it.toBasicField() }.toSet() + BasicField.Password
     val fields = draft.values().map { (field, text) -> field.key to if (field in protected) encrypted(text) else EntryValue.Plain(text.xmlSafe()) }
-    val entry = Entry(uuid = UUID.randomUUID(), times = TimeData.create(time), fields = EntryFields(fields.toMap()))
+    val entry = Entry(uuid = UUID.randomUUID(), times = TimeData.create(time), fields = EntryFields(fields.toMap() + more.mapValues { EntryValue.Plain(it.value.xmlSafe()) }))
     return changeRoot { it.updateFolder(folderId) { copy(entries = entries + entry) } } to entry.uuid
 }
 
@@ -50,6 +51,14 @@ fun Vault.editEntry(id: UUID, draft: EntryDraft, now: Instant): Vault {
         field.key to if (protect) encrypted(text) else EntryValue.Plain(text.xmlSafe())
     }
     return replaceEntry(old, old.copy(fields = old.fields + changes), now)
+}
+
+/** For fields other than those of an [EntryDraft]. Nothing to change returns the same vault. */
+internal fun Vault.changeFields(id: UUID, remove: Set<String>, put: Map<String, String>, now: Instant): Vault {
+    val old = requireEntry(id)
+    if (old.fields.keys.none { it in remove } && put.all { (name, text) -> old.fields[name]?.content == text }) return this
+    val fields = old.fields.filterKeys { it !in remove } + put.mapValues { EntryValue.Plain(it.value.xmlSafe()) }
+    return replaceEntry(old, old.copy(fields = EntryFields(fields)), now)
 }
 
 /** Brings back an earlier version. The current one goes into the history, so this can be undone. */

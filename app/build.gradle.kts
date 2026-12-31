@@ -91,6 +91,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.datastore)
+    // Suggestions in the keyboard.
+    implementation(libs.androidx.autofill)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

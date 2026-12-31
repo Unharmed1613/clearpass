@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page">#0D1216</color>
+    <!-- As in ClearColors, for the popup that Android draws. -->
+    <color name="suggestion_card">#151B20</color>
+    <color name="suggestion_heading">#EEF2F5</color>
+    <color name="suggestion_body">#C5CDD3</color>
 </resources>

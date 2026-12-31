@@ -35,6 +35,26 @@ class AutoLockTest {
         assertEquals(1, locks)
     }
 
+    @Test fun staysOpenWhileAnotherOfItsScreensIsShown() = runTest {
+        val lock = autoLock()
+        lock.onShown("fill")
+        lock.onHidden()
+        pass(100)
+        assertEquals(0, locks)
+        lock.onHidden("fill")
+        pass(60)
+        assertEquals(1, locks)
+    }
+
+    /** Turning the device creates a screen again without hiding it first. */
+    @Test fun aScreenCountsOnlyOnce() = runTest {
+        val lock = autoLock()
+        lock.onShown()
+        lock.onHidden()
+        pass(60)
+        assertEquals(1, locks)
+    }
+
     @Test fun comingBackInTimeKeepsItOpen() = runTest {
         val lock = autoLock()
         lock.onHidden()

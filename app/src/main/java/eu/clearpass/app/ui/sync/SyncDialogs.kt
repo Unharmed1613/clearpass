@@ -49,6 +49,16 @@ fun SyncDialogs(actions: VaultActions, settings: AppSettings, open: SessionState
     }
 }
 
+/** Only what an attempt to change something has to ask first. [onRefused]: the user does not want to decide now or wants no change. */
+@Composable
+fun EditQuestions(actions: VaultActions, open: SessionState.Open, onRefused: () -> Unit) {
+    val unknownData = (open.sync as? SyncState.Waiting)?.reason == KeepReason.UNKNOWN_DATA
+    when {
+        open.needsOldPassword && actions.askOldPassword -> OldPasswordDialog(actions, onRefused)
+        unknownData && actions.askUnknownData -> UnknownDataDialog(actions, open.vault.unknownElements, onRefused)
+    }
+}
+
 @Composable
 private fun VaultFileDialog(actions: VaultActions, dialog: FileDialog) {
     val session = actions.services.session
@@ -70,7 +80,7 @@ private fun VaultFileDialog(actions: VaultActions, dialog: FileDialog) {
 }
 
 @Composable
-private fun OldPasswordDialog(actions: VaultActions) {
+private fun OldPasswordDialog(actions: VaultActions, onRefused: () -> Unit = {}) {
     val services = actions.services
     var discarding by remember { mutableStateOf(false) }
     if (discarding) {
@@ -84,16 +94,16 @@ private fun OldPasswordDialog(actions: VaultActions) {
     PasswordDialog(
         stringResource(R.string.old_password_text), stringResource(R.string.old_password), services.scope,
         { password -> actions.whileOpen { if (services.session.recoverPending(password)) null else R.string.old_password_wrong } },
-        onDone = {}, onDismiss = { actions.askOldPassword = false },
+        onDone = {}, onDismiss = { actions.askOldPassword = false; onRefused() },
         title = stringResource(R.string.old_password_title), confirm = stringResource(R.string.old_password_use),
         dismiss = stringResource(R.string.old_password_later), extra = stringResource(R.string.discard) to { discarding = true },
     )
 }
 
 @Composable
-private fun UnknownDataDialog(actions: VaultActions, names: Set<String>) = ConfirmDialog(
+private fun UnknownDataDialog(actions: VaultActions, names: Set<String>, onRefused: () -> Unit = {}) = ConfirmDialog(
     stringResource(R.string.unknown_text),
-    stringResource(R.string.unknown_save), actions::acceptUnknownLoss, actions::keepUnknownData,
+    stringResource(R.string.unknown_save), actions::acceptUnknownLoss, { actions.keepUnknownData(); onRefused() },
     stringResource(R.string.unknown_title), stringResource(R.string.unknown_keep), names.sorted(),
 )
 

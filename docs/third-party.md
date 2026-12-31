@@ -15,5 +15,6 @@ The info page of the app shows these notices with the full license texts: `info/
 | Protocol Buffers, part of AndroidX DataStore | https://github.com/protocolbuffers/protobuf | BSD 3-Clause |
 | English word list (`words_en.txt`), "EFF Large Wordlist", dice numbers removed | https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt | CC BY 4.0 according to https://www.eff.org/copyright; the list itself names no license |
 | German word list (`words_de.txt`), "de-7776-v1" | https://github.com/dys2p/wordlists-de | CC0 (also offered under Unlicense and BSD-3) |
+| Public Suffix List (`resources/.../public_suffixes.txt`), as shipped with OkHttp 5.5.1, comments removed, names in ASCII | https://publicsuffix.org | MPL 2.0 |
 
 The icons in `res/drawable` are our own.

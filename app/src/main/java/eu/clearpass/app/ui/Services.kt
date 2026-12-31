@@ -2,6 +2,8 @@ package eu.clearpass.app.ui
 
 import android.net.Uri
 import eu.clearpass.app.security.Fingerprint
+import eu.clearpass.app.autofill.AutofillSetup
+import eu.clearpass.app.autofill.WaitingLogins
 import eu.clearpass.app.session.VaultSession
 import eu.clearpass.app.settings.SettingsStore
 import eu.clearpass.app.settings.VaultLocation
@@ -42,7 +44,11 @@ class Services(
     val measureUnlock: suspend (Vault) -> Long,
     /** Call before opening a file picker, so that it does not count as leaving the app. */
     val pickerOpened: () -> Unit,
+    val autofill: AutofillSetup,
 ) {
+    /** A login from another app on its way into the vault. */
+    val waitingLogin = WaitingLogins(scope)
+
     val navigator = Navigator()
 
     /** Whether the fingerprint prompt may open by itself. Not right after the user locked the vault. */

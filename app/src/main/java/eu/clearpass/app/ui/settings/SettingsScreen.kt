@@ -67,6 +67,8 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
                 }
                 ActionRow(stringResource(R.string.set_clipboard), duration(settings.clearClipboardSeconds)) { dialog = SettingsDialog.CLIPBOARD }
             }
+            SectionTitle(stringResource(R.string.set_fill))
+            ClearCard { ActionRow(stringResource(R.string.set_fill_row)) { navigator.open(Screen.Autofill) } }
             SectionTitle(stringResource(R.string.set_vault))
             ClearCard {
                 ActionRow(stringResource(R.string.set_change_password)) { navigator.open(Screen.ChangePassword) }

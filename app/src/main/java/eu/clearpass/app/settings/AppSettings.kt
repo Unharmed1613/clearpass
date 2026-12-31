@@ -25,6 +25,8 @@ data class AppSettings(
     val lastPasswordBoot: Int? = null,
     val fasterUnlockDeclined: Boolean = false,
     val backupFolder: String? = null,
+    /** Apps and websites that clearpass keeps out of, see [eu.clearpass.app.autofill.FillTarget.key]. */
+    val neverFill: Set<String> = emptySet(),
 ) {
     companion object {
         val LEAVING_CHOICES = listOf(0, 60, 300, 900)

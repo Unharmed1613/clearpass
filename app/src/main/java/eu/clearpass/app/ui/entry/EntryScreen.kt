@@ -12,6 +12,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import eu.clearpass.app.R
+import eu.clearpass.app.ui.theme.LocalClearColors
+import eu.clearpass.app.ui.components.SectionTitle
+import eu.clearpass.app.autofill.unlinkApp
+import eu.clearpass.app.autofill.appLinks
 import eu.clearpass.app.ui.Screen
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ClearCard
@@ -44,6 +48,7 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
     val navigator = services.navigator
     val browser = LocalUriHandler.current
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
+    var unlinking by remember { mutableStateOf<String?>(null) }
 
     val recycled = stringResource(R.string.recycled)
     val undo = stringResource(R.string.undo)
@@ -89,6 +94,15 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
                     ClearIconButton(R.drawable.ic_copy, R.string.copy_notes) { services.copy(fields.notes, true) }
                 }
             }
+            val apps = entry.appLinks().map { it.packageName }.distinct()
+            if (apps.isNotEmpty()) {
+                SectionTitle(stringResource(R.string.linked_apps))
+                ClearCard {
+                    for (app in apps) FieldRow(app, { if (!inBin) ClearIconButton(R.drawable.ic_close, R.string.unlink) { unlinking = app } }) {
+                        Text(services.autofill.appName(app), color = LocalClearColors.current.heading)
+                    }
+                }
+            }
             val more = entry.hiddenFields()
             val attachments = entry.binaries.size
             if (more > 0) Text(pluralStringResource(R.plurals.hidden_fields, more, more))
@@ -99,6 +113,12 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
         }
     }
 
+    unlinking?.let { app ->
+        ConfirmDialog(
+            stringResource(R.string.unlink_question, services.autofill.appName(app)), stringResource(R.string.unlink),
+            { unlinking = null; actions.editEntry(id) { unlinkApp(id, app, it) } }, { unlinking = null },
+        )
+    }
     val close = { dialog = null }
     when (dialog) {
         EntryDialog.MOVE -> MoveDialog(vault, folder.uuid, null, { target ->

@@ -4,6 +4,15 @@
     <!-- Keeps the app awake for the seconds until the clipboard is cleared. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
+    <queries>
+        <!-- Which apps may be filled in depends on their signature, so clearpass has to see every app that can be opened. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.android.chrome" />
+    </queries>
+
     <application
         android:name=".ClearPassApp"
         android:allowBackup="false"
@@ -22,6 +31,27 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Comes up over another app. Only clearpass itself can start it. -->
+        <activity
+            android:name=".autofill.AutofillActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <service
+            android:name=".autofill.ClearPassAutofillService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
+        </service>
 
         <service
             android:name=".clipboard.ClipboardClearService"

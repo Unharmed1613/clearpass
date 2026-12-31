@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,7 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
             lastPasswordBoot = this[LAST_BOOT],
             fasterUnlockDeclined = this[FASTER_DECLINED] ?: default.fasterUnlockDeclined,
             backupFolder = this[BACKUP_FOLDER],
+            neverFill = this[NEVER_FILL] ?: default.neverFill,
         )
     }
 
@@ -65,6 +67,7 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
         set(LAST_BOOT, s.lastPasswordBoot)
         set(FASTER_DECLINED, s.fasterUnlockDeclined)
         set(BACKUP_FOLDER, s.backupFolder)
+        set(NEVER_FILL, s.neverFill.takeIf { it.isNotEmpty() })
     }
 
     private companion object {
@@ -81,5 +84,6 @@ class DataStoreSettings(file: File, scope: CoroutineScope) : SettingsStore {
         val LAST_BOOT = intPreferencesKey("last_password_boot")
         val FASTER_DECLINED = booleanPreferencesKey("faster_unlock_declined")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
+        val NEVER_FILL = stringSetPreferencesKey("never_fill")
     }
 }

@@ -3,6 +3,7 @@ package eu.clearpass.app.ui.vault
 import app.keemobile.kotpass.constants.BasicField
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.Group
+import eu.clearpass.app.autofill.isLinkField
 import eu.clearpass.app.vault.Vault
 import java.text.Collator
 import java.util.Locale
@@ -23,7 +24,7 @@ fun Vault.listFolder(id: UUID?, locale: Locale): FolderList {
 private val shownFields = setOf(BasicField.Title, BasicField.UserName, BasicField.Password, BasicField.Url, BasicField.Notes).map { it.key }.toSet()
 
 /** Fields that clearpass keeps but does not show yet, such as one-time codes. */
-fun Entry.hiddenFields(): Int = fields.keys.count { it !in shownFields }
+fun Entry.hiddenFields(): Int = fields.keys.count { it !in shownFields && !isLinkField(it) }
 
 /** The address to open in the browser, null if it is anything but a website. Other schemes could start apps or open files. */
 fun webAddress(text: String): String? {

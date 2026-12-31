@@ -30,6 +30,7 @@ import eu.clearpass.app.ui.entry.EditEntryScreen
 import eu.clearpass.app.ui.entry.EntryScreen
 import eu.clearpass.app.ui.entry.HistoryScreen
 import eu.clearpass.app.ui.generator.GeneratorScreen
+import eu.clearpass.app.ui.settings.AutofillScreen
 import eu.clearpass.app.ui.settings.BackupsScreen
 import eu.clearpass.app.ui.settings.ChangePasswordScreen
 import eu.clearpass.app.ui.settings.SettingsScreen
@@ -94,6 +95,7 @@ private fun CurrentScreen(screen: Screen, actions: VaultActions, settings: AppSe
     Screen.Settings -> SettingsScreen(actions, settings, open)
     Screen.ChangePassword -> ChangePasswordScreen(actions, settings)
     Screen.Backups -> BackupsScreen(actions, settings, open)
+    Screen.Autofill -> AutofillScreen(actions.services, settings)
     Screen.Info -> InfoScreen(ThisApp, onBack = { actions.services.navigator.back() })
 }
 

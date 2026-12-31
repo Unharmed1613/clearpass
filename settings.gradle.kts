@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "clearpass"
 include(":app")
+// Only for testing autofill, never published.
+include(":fillprobe")

@@ -39,5 +39,9 @@ val ThisApp = InfoApp(
             "German words: de-7776-v1 by dys2p (github.com/dys2p/wordlists-de)",
             InfoLicense("Creative Commons CC0 1.0 Universal", R.raw.license_cc0_1_0),
         ),
+        InfoLibrary(
+            "Public Suffix List by Mozilla, comments removed, names in ASCII (publicsuffix.org)",
+            InfoLicense("Mozilla Public License 2.0", R.raw.license_mpl_2_0),
+        ),
     ),
 )

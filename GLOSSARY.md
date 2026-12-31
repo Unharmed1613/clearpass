@@ -74,6 +74,10 @@ _Avoid_: sync, merge
 
 ## Filling in
 
+**Linked app**:
+An app that may get what an **Entry** holds, known by its package name and signature. The user links it once.
+_Avoid_: trusted app, association
+
 **Autofill**:
 Filling the user name and password of an **Entry** into another app or a website.
 _Avoid_: auto-type, paste

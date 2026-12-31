@@ -13,21 +13,26 @@ import kotlinx.coroutines.launch
 class AutoLock(
     private val scope: CoroutineScope, private val elapsed: () -> Long, private val settings: () -> AppSettings, private val lock: () -> Unit,
 ) {
+    /** Names of the screens that can be seen. */
+    private val shown = mutableSetOf<String>()
     private var hiddenAt: Long? = null
     private var touchedAt = elapsed()
     private var inPicker = false
     private var timer: Job? = null
 
     /** Call before anything readable is shown. */
-    fun onShown() {
+    fun onShown(screen: String = "main") {
         check()
+        shown += screen
         hiddenAt = null
         inPicker = false
         touchedAt = elapsed()
         restartTimer()
     }
 
-    fun onHidden() {
+    fun onHidden(screen: String = "main") {
+        shown -= screen
+        if (shown.isNotEmpty()) return
         hiddenAt = elapsed()
         check()
         restartTimer()
