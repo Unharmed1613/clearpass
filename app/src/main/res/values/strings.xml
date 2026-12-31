@@ -169,7 +169,7 @@
     <string name="change_unclear">It is not certain whether the file already has the new master password. If the new one does not fit, use the old one.</string>
     <string name="change_not_now">The file has to be in step first. Nothing was changed.</string>
     <string name="backup_title">Backup</string>
-    <string name="backup_password_hint">A backup is encrypted like your vault and just as safe as your master password. Without that password nobody can open it, not even you.</string>
+    <string name="backup_password_hint">A backup is encrypted like your vault and only as safe as your master password. Without that password nobody can open it, not even you.</string>
     <string name="backup_export">Export backup file</string>
     <string name="backup_export_detail">Saves the current state to a place of your choice. KeePassXC opens it, too.</string>
     <string name="setup_restore">Restore from a backup</string>

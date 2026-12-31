@@ -37,4 +37,4 @@
 - [x] 7 Prüfen auf `emulator-5582`, auch Androids Backup und Rückholung mit dem lokalen Transport
 - [ ] 8 Echte Anmeldung (braucht Timos Registrierungen und Testkonten)
 
-Offen für die Gesamtprüfung: `SecretClipboardTest` in Ruhe wiederholen. Er braucht den Fensterfokus, den andere Tests auf demselben Emulator ihm nehmen.
+Offen für die Gesamtprüfung: `SecretClipboardTest`. Der Emulator teilt sich die Zwischenablage mit dem PC, deshalb stören sich beide. Nur auf einem Gerät ohne diese Verbindung laufen lassen.
