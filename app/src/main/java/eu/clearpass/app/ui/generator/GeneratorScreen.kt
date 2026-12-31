@@ -101,14 +101,14 @@ private fun CharacterOptions(options: PasswordOptions, onChange: (PasswordOption
     /** The last one cannot be switched off: there would be nothing left to make a password from. */
     @Composable
     fun Kind(label: Int, on: Boolean, change: (Boolean) -> PasswordOptions) =
-        SwitchRow(stringResource(label), on, enabled = !on || kinds > 1) { onChange(change(it)) }
+        SwitchRow(stringResource(label), on, enabled = !on || kinds > 1, quiet = true) { onChange(change(it)) }
     ClearCard {
         NumberSlider(stringResource(R.string.gen_length, options.length), options.length, PasswordGenerator.LENGTHS) { onChange(options.copy(length = it)) }
         Kind(R.string.gen_upper, options.upper) { options.copy(upper = it) }
         Kind(R.string.gen_lower, options.lower) { options.copy(lower = it) }
         Kind(R.string.gen_digits, options.digits) { options.copy(digits = it) }
         Kind(R.string.gen_symbols, options.symbols) { options.copy(symbols = it) }
-        SwitchRow(stringResource(R.string.gen_lookalikes), options.avoidLookalikes) { onChange(options.copy(avoidLookalikes = it)) }
+        SwitchRow(stringResource(R.string.gen_lookalikes), options.avoidLookalikes, quiet = true) { onChange(options.copy(avoidLookalikes = it)) }
     }
 }
 
@@ -135,6 +135,6 @@ private fun NumberSlider(label: String, value: Int, range: IntRange, onChange: (
         value.toFloat(), { if (it.roundToInt() != value) onChange(it.roundToInt()) }, Modifier.semantics { contentDescription = label },
         valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.last - range.first - 1,
         // More than a hundred ticks would only be a second line.
-        colors = SliderDefaults.colors(inactiveTrackColor = LocalClearColors.current.tint, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+        colors = SliderDefaults.colors(inactiveTrackColor = LocalClearColors.current.soft, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
     )
 }

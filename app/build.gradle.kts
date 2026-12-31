@@ -81,6 +81,11 @@ android {
     testOptions.unitTests.all { it.maxParallelForks = 3 }
 }
 
+// The shared test of the info page has spaces in its names, which Android 8 to 10 cannot load. It runs on the PC only.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { "AndroidTest" in it.name }.configureEach {
+    exclude("**/info/InfoLinksTest.kt")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

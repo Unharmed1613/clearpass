@@ -160,8 +160,6 @@
     <string name="set_other_vault_waiting">Changes are waiting that are not in the file yet. They will be lost.</string>
     <string name="set_other_vault_accept">Lose the waiting changes</string>
     <string name="set_disconnect">Disconnect</string>
-    <string name="set_about">About</string>
-    <string name="set_version">Version %1$s</string>
     <string name="password_wrong">The master password is wrong.</string>
     <string name="change_current">Current master password</string>
     <string name="change_new">New master password</string>
@@ -181,7 +179,6 @@
     <string name="backups_folder_on">Copies also go to the folder you chose.</string>
     <string name="backups_folder_off">Stop using the folder</string>
     <string name="backups_folder_failed">The folder cannot be reached. Your vault is saved all the same.</string>
-    <string name="licenses">Licenses</string>
     <plurals name="seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>

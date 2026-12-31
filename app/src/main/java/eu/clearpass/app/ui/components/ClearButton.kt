@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,7 +44,7 @@ fun ClearButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled && !busy, shape = RoundedCornerShape(18.dp),
         colors = ButtonDefaults.buttonColors(
             colors.action, colors.onAction,
-            disabledContainerColor = if (busy) colors.action else colors.tint, disabledContentColor = if (busy) colors.onAction else colors.body,
+            disabledContainerColor = if (busy) colors.action else colors.soft, disabledContentColor = if (busy) colors.onAction else colors.body,
         ),
     ) {
         if (busy) {
@@ -66,7 +67,7 @@ fun ClearOutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = 
 @Composable
 fun ClearCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalClearColors.current
-    Surface(modifier.fillMaxWidth(), RoundedCornerShape(18.dp), colors.raised, colors.body) { Column(Modifier.padding(vertical = 4.dp), content = content) }
+    Surface(modifier.fillMaxWidth(), RoundedCornerShape(18.dp), colors.card, colors.body) { Column(Modifier.padding(vertical = 4.dp), content = content) }
 }
 
 @Composable
@@ -90,9 +91,16 @@ private fun TwoLines(title: String, detail: String?, modifier: Modifier, end: @C
 @Composable
 fun ActionRow(title: String, detail: String? = null, onClick: () -> Unit) = TwoLines(title, detail, Modifier.clickable(role = Role.Button, onClick = onClick))
 
+/** [quiet]: for many switches below each other, which would be too much color otherwise. */
 @Composable
-fun SwitchRow(title: String, on: Boolean, detail: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    TwoLines(title, detail, Modifier.toggleable(on, enabled, Role.Switch, onValueChange = onChange), end = { Switch(on, null, enabled = enabled) })
+fun SwitchRow(title: String, on: Boolean, detail: String? = null, enabled: Boolean = true, quiet: Boolean = false, onChange: (Boolean) -> Unit) =
+    TwoLines(title, detail, Modifier.toggleable(on, enabled, Role.Switch, onValueChange = onChange), end = {
+        val scheme = MaterialTheme.colorScheme
+        val colors = if (quiet) {
+            SwitchDefaults.colors(checkedTrackColor = scheme.tertiaryContainer, checkedThumbColor = scheme.onTertiaryContainer)
+        } else SwitchDefaults.colors()
+        Switch(on, null, enabled = enabled, colors = colors)
+    })
 
 @Composable
 fun CheckRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) =

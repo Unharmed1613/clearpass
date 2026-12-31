@@ -6,10 +6,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import eu.clearpass.app.MainActivity
 import eu.clearpass.app.R
 import eu.clearpass.app.TestVaults
+import eu.clearpass.app.info.ThisApp
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.session.SyncState
 import eu.clearpass.app.vault.EntryDraft
@@ -117,16 +119,30 @@ class SettingsTest : UiTest() {
         awaitText(R.string.backups_saved)
     }
 
-    @Test fun licensesNameEveryThirdParty() {
-        show()
-        val text = compose.activity.resources.openRawResource(R.raw.licenses).bufferedReader().readText()
-        for (name in listOf("kotpass", "Bouncy Castle", "Okio", "EFF", "dys2p", "AndroidX", "kotlinx.coroutines")) assertTrue(name, name in text)
+    @Test fun infoPageIsInTheMenuAndNotInTheSettings() {
+        showOpen(TestVaults.empty())
+        tapIcon(R.string.menu)
+        tap(R.string.info_page_title)
+        awaitText(R.string.info_page_privacy)
+        assertTrue(isShown("clearpass"))
+        goBack()
+        await { !isShown(R.string.info_page_privacy) }
+        onMain { services.navigator.open(Screen.Settings) }
+        awaitText(R.string.set_locking)
+        assertFalse(isShown(R.string.info_page_libraries))
     }
 
-    @Test fun licensesAreShown() {
-        showSettings()
-        scrollAndTap(R.string.licenses)
-        await { isShown("kotpass") }
+    @Test fun infoPageNamesEveryThirdPartyWithItsLicense() {
+        showSettings(Screen.Info)
+        scrollAndTap(R.string.info_page_libraries)
+        for (name in listOf("kotpass", "Bouncy Castle", "Okio", "EFF", "dys2p", "AndroidX", "kotlinx.coroutines", "Protocol Buffers")) await { isShown(name) }
+        val licenses = ThisApp.libraries.map { it.license }.distinct()
+        for (license in licenses) {
+            val text = compose.activity.resources.openRawResource(license.text!!).bufferedReader().use { it.readText() }
+            assertTrue(license.name, text.length > 500)
+        }
+        compose.onNode(hasText("MIT License (kotpass)") and hasClickAction()).performScrollTo().performClick()
+        await { isShown("Denis T.") }
     }
 }
 

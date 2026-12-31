@@ -17,7 +17,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object ChangePassword : Screen
     data object Backups : Screen
-    data object Licenses : Screen
+    data object Info : Screen
 }
 
 /** The way through the screens. The root folder is always at the bottom. */

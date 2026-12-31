@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import eu.clearpass.app.info.InfoScreen
+import eu.clearpass.app.info.ThisApp
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.settings.AppSettings
 import eu.clearpass.app.ui.components.rememberOpenFile
@@ -30,7 +32,6 @@ import eu.clearpass.app.ui.entry.HistoryScreen
 import eu.clearpass.app.ui.generator.GeneratorScreen
 import eu.clearpass.app.ui.settings.BackupsScreen
 import eu.clearpass.app.ui.settings.ChangePasswordScreen
-import eu.clearpass.app.ui.settings.LicensesScreen
 import eu.clearpass.app.ui.settings.SettingsScreen
 import eu.clearpass.app.ui.setup.SetupScreen
 import eu.clearpass.app.ui.sync.SyncBanner
@@ -93,7 +94,7 @@ private fun CurrentScreen(screen: Screen, actions: VaultActions, settings: AppSe
     Screen.Settings -> SettingsScreen(actions, settings, open)
     Screen.ChangePassword -> ChangePasswordScreen(actions, settings)
     Screen.Backups -> BackupsScreen(actions, settings, open)
-    Screen.Licenses -> LicensesScreen(actions)
+    Screen.Info -> InfoScreen(ThisApp, onBack = { actions.services.navigator.back() })
 }
 
 private fun Vault.has(screen: Screen, editing: Boolean): Boolean = when (screen) {

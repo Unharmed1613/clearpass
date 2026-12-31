@@ -110,6 +110,7 @@ fun FolderScreen(actions: VaultActions, open: SessionState.Open, id: UUID?) {
                 R.string.generator to { navigator.open(Screen.Generator) },
                 R.string.recycle_bin to { navigator.open(Screen.RecycleBin) },
                 R.string.settings to { navigator.open(Screen.Settings) },
+                R.string.info_page_title to { navigator.open(Screen.Info) },
                 R.string.lock to {
                     actions.services.askForFingerprint = false
                     actions.services.session.lock()
