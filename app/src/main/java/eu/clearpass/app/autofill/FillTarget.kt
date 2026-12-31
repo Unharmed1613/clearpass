@@ -56,8 +56,7 @@ fun targetOf(packageName: String, signatures: Set<String>, webDomain: String?, w
 
 fun Entry.check(target: FillTarget): Check = when (target) {
     is FillTarget.Web -> {
-        val host = hostOf(fields.url?.content.orEmpty())
-        if (host == null || !hostMatches(host, target.host)) Check.OTHER_SITE else if (target.secure) Check.FITS else Check.INSECURE
+        if (hosts().none { hostMatches(it, target.host) }) Check.OTHER_SITE else if (target.secure) Check.FITS else Check.INSECURE
     }
     is FillTarget.App -> {
         val links = appLinks().filter { it.packageName == target.packageName }
@@ -81,5 +80,17 @@ fun Vault.matches(target: FillTarget): List<Entry> {
     visit(root)
     val byTitle = compareBy<Entry> { it.fields.title?.content.orEmpty().lowercase() }
     if (target !is FillTarget.Web) return found.sortedWith(byTitle)
-    return found.sortedWith(compareByDescending<Entry> { hostOf(it.fields.url?.content.orEmpty())?.length }.then(byTitle))
+    return found.sortedWith(compareByDescending<Entry> { entry -> entry.hosts().filter { hostMatches(it, target.host) }.maxOf { it.length } }.then(byTitle))
 }
+
+// More addresses of an entry, named as in KeePassXC and Keepass2Android.
+private const val ADDRESS = "KP2A_URL"
+private val ADDRESS_FIELD = Regex("$ADDRESS(_\\d+)?")
+
+fun isAddressField(name: String): Boolean = ADDRESS_FIELD.matches(name)
+
+internal fun addressField(index: Int): String = if (index == 0) ADDRESS else "${ADDRESS}_$index"
+
+/** Of every address it holds. */
+internal fun Entry.hosts(): List<String> =
+    (listOf(fields.url?.content) + fields.filterKeys(::isAddressField).values.map { it.content }).mapNotNull { hostOf(it.orEmpty()) }

@@ -212,6 +212,27 @@
     <string name="linked_apps">Füllt diese Apps aus</string>
     <string name="unlink">Verknüpfung entfernen</string>
     <string name="unlink_question">Diesen Eintrag nicht mehr in %1$s ausfüllen?</string>
+    <string name="import_title">Passwörter importieren</string>
+    <string name="import_from">Aus Bitwarden, Chrome oder Firefox</string>
+    <string name="import_intro">Exportiere deine Passwörter zuerst im anderen Programm. Wähle dann hier die Datei. Du siehst, was darin ist, bevor etwas dazukommt.</string>
+    <string name="import_bitwarden">Bitwarden</string>
+    <string name="import_bitwarden_how">Wähle in den Einstellungen „Tresor exportieren“ und das Format „.json“. Verschlüsselte Exporte lassen sich nicht lesen. Anhänge sind nicht in der Datei.</string>
+    <string name="import_chrome">Chrome</string>
+    <string name="import_chrome_how">Öffne in Chrome den Google Passwortmanager, dann seine Einstellungen, und wähle „Passwörter exportieren“.</string>
+    <string name="import_firefox">Firefox</string>
+    <string name="import_firefox_how">Öffne am Computer im Menü „Passwörter“ und wähle dort „Passwörter exportieren“. Kopiere die Datei dann auf dieses Gerät.</string>
+    <string name="import_choose">Datei auswählen</string>
+    <string name="import_choose_other">Andere Datei auswählen</string>
+    <string name="import_unreadable">Die Datei ließ sich nicht lesen.</string>
+    <string name="import_unknown">Das ist keine Exportdatei aus Bitwarden, Chrome oder Firefox.</string>
+    <string name="import_encrypted">Dieser Bitwarden-Export ist verschlüsselt. Exportiere bitte noch einmal und wähle das Format „.json“ ohne Verschlüsselung.</string>
+    <string name="import_empty">In dieser Datei sind keine Passwörter.</string>
+    <string name="import_found">Aus %1$s</string>
+    <string name="import_all_known">Dein Tresor hat schon alles aus dieser Datei.</string>
+    <string name="import_add">In den Tresor übernehmen</string>
+    <string name="import_done">Import abgeschlossen</string>
+    <string name="import_delete">Lösche jetzt die Exportdatei. Wer sie bekommt, kann alle Passwörter darin lesen. Sieh auch im Papierkorb nach und in dem Cloud-Ordner, in dem sie lag.</string>
+    <string name="import_finish">Fertig</string>
     <plurals name="seconds">
         <item quantity="one">%d Sekunde</item>
         <item quantity="other">%d Sekunden</item>
@@ -227,5 +248,17 @@
     <plurals name="hidden_attachments">
         <item quantity="one">%d Anhang bleibt erhalten, wird aber noch nicht angezeigt.</item>
         <item quantity="other">%d Anhänge bleiben erhalten, werden aber noch nicht angezeigt.</item>
+    </plurals>
+    <plurals name="import_new">
+        <item quantity="one">%d neuer Eintrag</item>
+        <item quantity="other">%d neue Einträge</item>
+    </plurals>
+    <plurals name="import_known">
+        <item quantity="one">%d Eintrag ist doppelt und wird ausgelassen.</item>
+        <item quantity="other">%d Einträge sind doppelt und werden ausgelassen.</item>
+    </plurals>
+    <plurals name="import_added">
+        <item quantity="one">%d Eintrag übernommen</item>
+        <item quantity="other">%d Einträge übernommen</item>
     </plurals>
 </resources>

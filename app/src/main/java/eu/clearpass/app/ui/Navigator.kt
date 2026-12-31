@@ -18,6 +18,7 @@ sealed interface Screen {
     data object ChangePassword : Screen
     data object Backups : Screen
     data object Autofill : Screen
+    data object Import : Screen
     data object Info : Screen
 }
 

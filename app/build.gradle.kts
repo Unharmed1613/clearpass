@@ -102,6 +102,8 @@ dependencies {
     implementation(libs.kotpass)
     implementation(libs.okio)
     implementation(libs.coroutines.core)
+    // Reads the export of Bitwarden.
+    implementation(libs.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

@@ -33,11 +33,34 @@ fun Entry.toDraft() = EntryDraft(
 /** [more]: fields the user does not edit directly. */
 fun Vault.addEntry(folderId: UUID, draft: EntryDraft, now: Instant, more: Map<String, String> = emptyMap()): Pair<Vault, UUID> {
     requireFolder(folderId)
-    val time = now.inFile()
+    val entry = newEntry(draft, more, emptySet(), now)
+    return changeRoot { it.updateFolder(folderId) { copy(entries = entries + entry) } } to entry.uuid
+}
+
+/** An entry that is in no folder yet. The fields named in [secret] are protected. */
+internal fun Vault.newEntry(draft: EntryDraft, more: Map<String, String>, secret: Set<String>, now: Instant): Entry {
     val protected = db.content.meta.memoryProtection.map { it.toBasicField() }.toSet() + BasicField.Password
     val fields = draft.values().map { (field, text) -> field.key to if (field in protected) encrypted(text) else EntryValue.Plain(text.xmlSafe()) }
-    val entry = Entry(uuid = UUID.randomUUID(), times = TimeData.create(time), fields = EntryFields(fields.toMap() + more.mapValues { EntryValue.Plain(it.value.xmlSafe()) }))
-    return changeRoot { it.updateFolder(folderId) { copy(entries = entries + entry) } } to entry.uuid
+    val others = more.mapValues { (name, text) -> if (name in secret) encrypted(text) else EntryValue.Plain(text.xmlSafe()) }
+    return Entry(uuid = UUID.randomUUID(), times = TimeData.create(now.inFile()), fields = EntryFields(fields.toMap() + others))
+}
+
+/** Puts an earlier password into the history of a new entry. The oldest has to come first. */
+internal fun Entry.withOldPassword(password: String, until: Instant): Entry = copy(
+    history = history + copy(history = emptyList(), times = TimeData.create(until.inFile()), fields = EntryFields(fields + (BasicField.Password.key to encrypted(password)))),
+)
+
+/** Adds each entry to the folder with this path from the top. Folders that are missing are created. */
+internal fun Vault.addEntries(placed: List<Pair<List<String>, Entry>>, now: Instant): Vault {
+    if (placed.isEmpty()) return this
+    val bin = recycleBinId
+    fun Group.with(items: List<Pair<List<String>, Entry>>): Group {
+        val below = items.filter { it.first.isNotEmpty() }.groupBy({ it.first.first() }, { it.first.drop(1) to it.second }).toMutableMap()
+        val changed = groups.map { folder -> if (folder.uuid == bin) folder else below.remove(folder.name)?.let { folder.with(it) } ?: folder }
+        val added = below.map { (name, inside) -> Group(uuid = UUID.randomUUID(), name = name, times = TimeData.create(now.inFile())).with(inside) }
+        return copy(entries = entries + items.filter { it.first.isEmpty() }.map { it.second }, groups = changed + added)
+    }
+    return changeRoot { it.with(placed) }
 }
 
 /** The replaced version goes into the history. An unchanged draft returns the same vault. */

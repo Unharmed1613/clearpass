@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -103,6 +104,9 @@ abstract class UiTest {
     /** What the user picks next in the file picker. Null: cancelled. */
     protected var pick: Uri? = null
     protected var picks = 0
+
+    /** What is in files that are only read. */
+    protected val exports = mutableMapOf<String, String>()
     protected val released = mutableListOf<String>()
 
     private val places = object : VaultPlaces {
@@ -121,6 +125,7 @@ abstract class UiTest {
             files = object : PickedFiles {
                 override suspend fun vault(uri: Uri) = VaultLocation(uri.toString(), "Neu.kdbx", "neu").takeIf { "nurlesen" !in uri.toString() }
                 override fun folder(uri: Uri) = true
+                override suspend fun read(uri: Uri) = exports[uri.toString()]?.toByteArray()
                 override fun release(uri: String) { released += uri }
             },
             clock = Clock.systemUTC(), bootCount = 1, copy = { text, sensitive -> copied += text to sensitive },
@@ -173,7 +178,12 @@ abstract class UiTest {
     protected fun node(@StringRes id: Int) = compose.onNodeWithText(text(id))
     protected fun icon(@StringRes id: Int) = compose.onNodeWithContentDescription(text(id))
 
-    protected fun await(millis: Long = patience, condition: () -> Boolean) = compose.waitUntil(millis) { condition() }
+    protected fun await(millis: Long = patience, condition: () -> Boolean) = try {
+        compose.waitUntil(millis) { condition() }
+    } catch (e: ComposeTimeoutException) {
+        val state = session.state.value
+        throw AssertionError("Waited in vain. ${state::class.simpleName}, sync ${(state as? SessionState.Open)?.sync}", e)
+    }
     protected fun awaitText(text: String) = await { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     protected fun awaitText(@StringRes id: Int) = awaitText(text(id))
     protected fun isShown(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()

@@ -33,7 +33,7 @@ fun Vault.planSave(target: FillTarget, login: Login): SavePlan {
 }
 
 /** A subdomain may be filled in, but it can have an account of its own. */
-private fun Entry.isExactlyFor(target: FillTarget) = target !is FillTarget.Web || hostOf(fields.url?.content.orEmpty()) == target.host
+private fun Entry.isExactlyFor(target: FillTarget) = target !is FillTarget.Web || target.host in hosts()
 
 /** Goes to the top level. [appName] is used as the title for an app. */
 fun Vault.addLogin(target: FillTarget, login: Login, appName: String, now: Instant): Vault = when (target) {

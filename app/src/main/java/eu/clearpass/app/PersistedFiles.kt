@@ -3,9 +3,11 @@ package eu.clearpass.app
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract.Document
+import android.provider.OpenableColumns
 import eu.clearpass.app.settings.VaultLocation
 import eu.clearpass.app.store.SafVaultFile
 import eu.clearpass.app.ui.PickedFiles
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,5 +36,25 @@ class PersistedFiles(private val resolver: ContentResolver) : PickedFiles {
 
     override fun folder(uri: Uri): Boolean = SafVaultFile.keepAccess(resolver, uri)
 
+    override suspend fun read(uri: Uri): ByteArray? {
+        val size = withContext(Dispatchers.IO) {
+            try {
+                resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+            } catch (_: RuntimeException) {
+                null
+            }
+        }
+        if (size != null && size > MOST_BYTES) return null
+        return try {
+            SafVaultFile(resolver, uri).read()
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     override fun release(uri: String) = SafVaultFile.releaseAccess(resolver, Uri.parse(uri))
+
+    private companion object {
+        const val MOST_BYTES = 50_000_000L
+    }
 }

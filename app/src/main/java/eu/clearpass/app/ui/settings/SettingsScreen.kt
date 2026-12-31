@@ -72,6 +72,7 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
             SectionTitle(stringResource(R.string.set_vault))
             ClearCard {
                 ActionRow(stringResource(R.string.set_change_password)) { navigator.open(Screen.ChangePassword) }
+                ActionRow(stringResource(R.string.import_title), stringResource(R.string.import_from)) { navigator.open(Screen.Import) }
                 ActionRow(stringResource(R.string.backups)) { navigator.open(Screen.Backups) }
                 ActionRow(stringResource(R.string.sync_reselect), open.vaultName) { actions.pickFile() }
                 ActionRow(stringResource(R.string.set_other_vault)) { dialog = SettingsDialog.OTHER_VAULT }

@@ -21,6 +21,9 @@ interface PickedFiles {
     /** Keeps the access to a folder for backup copies. False if that is not possible. */
     fun folder(uri: Uri): Boolean
 
+    /** The content of a file that is needed only once. Null if it cannot be read or is far too large for an export. */
+    suspend fun read(uri: Uri): ByteArray?
+
     /** Gives back an access that is not needed after all. */
     fun release(uri: String)
 }

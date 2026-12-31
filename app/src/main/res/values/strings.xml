@@ -213,6 +213,27 @@
     <string name="linked_apps">Fills in these apps</string>
     <string name="unlink">Remove link</string>
     <string name="unlink_question">No longer fill in this entry in %1$s?</string>
+    <string name="import_title">Import passwords</string>
+    <string name="import_from">From Bitwarden, Chrome or Firefox</string>
+    <string name="import_intro">First export your passwords in the other program. Then choose the file here. You see what is in it before anything is added.</string>
+    <string name="import_bitwarden">Bitwarden</string>
+    <string name="import_bitwarden_how">In the settings, choose “Export vault” and the format “.json”. Encrypted exports cannot be read. Attachments are not in the file.</string>
+    <string name="import_chrome">Chrome</string>
+    <string name="import_chrome_how">Open Google Password Manager in Chrome, then its settings, and choose “Export passwords”.</string>
+    <string name="import_firefox">Firefox</string>
+    <string name="import_firefox_how">On a computer, open “Passwords” in the menu and choose “Export passwords” there. Then copy the file to this device.</string>
+    <string name="import_choose">Choose file</string>
+    <string name="import_choose_other">Choose another file</string>
+    <string name="import_unreadable">The file could not be read.</string>
+    <string name="import_unknown">This is not an export file from Bitwarden, Chrome or Firefox.</string>
+    <string name="import_encrypted">This Bitwarden export is encrypted. Please export again and choose the format “.json” without encryption.</string>
+    <string name="import_empty">There are no passwords in this file.</string>
+    <string name="import_found">From %1$s</string>
+    <string name="import_all_known">Your vault already has everything in this file.</string>
+    <string name="import_add">Add to vault</string>
+    <string name="import_done">Import finished</string>
+    <string name="import_delete">Now delete the export file. Anyone who gets it can read all passwords in it. Also check the recycle bin and the cloud folder it was in.</string>
+    <string name="import_finish">Done</string>
     <plurals name="seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
@@ -228,5 +249,17 @@
     <plurals name="hidden_attachments">
         <item quantity="one">%d attachment is kept, but not shown yet.</item>
         <item quantity="other">%d attachments are kept, but not shown yet.</item>
+    </plurals>
+    <plurals name="import_new">
+        <item quantity="one">%d new entry</item>
+        <item quantity="other">%d new entries</item>
+    </plurals>
+    <plurals name="import_known">
+        <item quantity="one">%d duplicate is left out.</item>
+        <item quantity="other">%d duplicates are left out.</item>
+    </plurals>
+    <plurals name="import_added">
+        <item quantity="one">%d entry added</item>
+        <item quantity="other">%d entries added</item>
     </plurals>
 </resources>
