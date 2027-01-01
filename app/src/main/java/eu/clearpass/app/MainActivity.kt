@@ -34,8 +34,8 @@ class MainActivity : FragmentActivity() {
     private fun takeSignIn(intent: Intent) {
         val answer = intent.dataString?.takeIf { intent.action == Intent.ACTION_VIEW } ?: return
         app.services.scope.launch {
-            app.services.cloud.finishSignIn(answer)
-            app.services.cloud.save()
+            // Any app and any web page can open such an address.
+            if (app.services.cloud.finishSignIn(answer)) app.services.cloud.save()
         }
     }
 

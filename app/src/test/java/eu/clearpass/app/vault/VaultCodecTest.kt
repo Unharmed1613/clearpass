@@ -43,6 +43,24 @@ class VaultCodecTest {
         assertSame(OpenError.NotAVault, errorOf("a long text that is no vault at all".repeat(50).toByteArray()))
     }
 
+    /** Whoever can write to the file could otherwise lock out its owner, because the work comes before every check. */
+    @Test(timeout = 60_000) fun absurdWorkIsRefused() {
+        val newer = listOf("argon2d" to 'I', "keepassxc" to 'R').map { (file, name) ->
+            TestVaults.bytes(file).also { bytes ->
+                // Type 5 (64 bits), a name of one letter, eight bytes of value.
+                val at = bytes.indices.first { i -> listOf(5, 1, 0, 0, 0, name.code, 8, 0, 0, 0).withIndex().all { (j, b) -> bytes[i + j].toInt() == b } }
+                bytes[at + 14] = 0x7F
+            }
+        }
+        val older = TestVaults.bytes("v3").also { bytes ->
+            // Fields of one byte type and two bytes length; type 6 is the number of rounds.
+            var at = 12
+            while (bytes[at].toInt() != 6) at += 3 + (bytes[at + 1].toInt() and 0xFF)
+            bytes[at + 7] = 0x7F
+        }
+        for (bytes in newer + older) assertSame(OpenError.WrongPasswordOrDamaged, errorOf(bytes))
+    }
+
     @Test fun newerFormatIsNamedAsSuch() {
         val future = TestVaults.bytes("keepassxc").also { it[10] = 5 }
         assertSame(OpenError.UnsupportedVersion, errorOf(future))

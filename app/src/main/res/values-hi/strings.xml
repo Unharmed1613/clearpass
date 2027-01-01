@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">फ़ाइल जैसी है वैसी ही रहेगी। इस डिवाइस पर मौजूद सुरक्षा कॉपी और फ़िंगरप्रिंट मिटा दिए जाएंगे।</string>
     <string name="set_other_vault_waiting">कुछ बदलाव बाकी हैं जो अभी फ़ाइल में नहीं हैं। वे मिट जाएंगे।</string>
     <string name="set_other_vault_accept">बाकी बदलाव मिटने दें</string>
+    <string name="set_other_vault_device">फ़ाइल अभी पढ़ी नहीं जा सकती। clearpass ने इस डिवाइस पर जो रखा है, वह आपके वॉल्ट की आखिरी कॉपी हो सकती है। पहले बैकअप फ़ाइल एक्सपोर्ट करें।</string>
+    <string name="set_other_vault_device_accept">इस डिवाइस की कॉपी मिटाएं</string>
+    <string name="set_other_vault_cloud">कनेक्ट की गई क्लाउड सेवाएं डिसकनेक्ट हो जाएंगी। वहां मौजूद बैकअप बने रहेंगे।</string>
     <string name="set_disconnect">डिसकनेक्ट करें</string>
     <string name="password_wrong">मास्टर पासवर्ड गलत है।</string>
     <string name="change_current">मौजूदा मास्टर पासवर्ड</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">बैकअप फ़ाइल एक्सपोर्ट करें</string>
     <string name="backup_export_detail">मौजूदा स्थिति को आपकी चुनी हुई जगह पर सेव करता है। इसे KeePassXC भी खोलता है।</string>
     <string name="setup_restore">बैकअप से वापस लाएं</string>
+    <string name="setup_copy_there">इस डिवाइस पर आपके वॉल्ट का %1$s का बैकअप मौजूद है।</string>
     <string name="restore_choose_text">बैकअप फ़ाइल चुनें। उसमें कोई बदलाव नहीं होता। clearpass उससे एक नई वॉल्ट फ़ाइल बनाता है।</string>
     <string name="restore_choose">बैकअप फ़ाइल चुनें</string>
     <string name="restore_password_text">वह मास्टर पासवर्ड डालें जो बैकअप बनते समय लागू था।</string>

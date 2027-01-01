@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Il file resta com’è. Le copie locali su questo dispositivo e l’impronta digitale vengono eliminate.</string>
     <string name="set_other_vault_waiting">Ci sono modifiche in attesa che non sono ancora nel file. Andranno perse.</string>
     <string name="set_other_vault_accept">Perdi le modifiche in attesa</string>
+    <string name="set_other_vault_device">Al momento il file non è leggibile. Ciò che clearpass conserva su questo dispositivo potrebbe essere l’ultima copia della tua cassaforte. Esporta prima un file di backup.</string>
+    <string name="set_other_vault_device_accept">Elimina la copia su questo dispositivo</string>
+    <string name="set_other_vault_cloud">I servizi cloud collegati vengono scollegati. I backup presenti lì vengono conservati.</string>
     <string name="set_disconnect">Scollega</string>
     <string name="password_wrong">La password principale è sbagliata.</string>
     <string name="change_current">Password principale attuale</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Esporta file di backup</string>
     <string name="backup_export_detail">Salva lo stato attuale in una posizione a tua scelta. Si apre anche con KeePassXC.</string>
     <string name="setup_restore">Ripristina da un backup</string>
+    <string name="setup_copy_there">Su questo dispositivo c’è un backup della tua cassaforte del %1$s.</string>
     <string name="restore_choose_text">Scegli il file di backup. Non viene modificato. clearpass ne ricava un nuovo file della cassaforte.</string>
     <string name="restore_choose">Scegli file di backup</string>
     <string name="restore_password_text">Inserisci la password principale valida quando è stato creato il backup.</string>

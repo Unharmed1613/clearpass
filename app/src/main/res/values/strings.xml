@@ -159,6 +159,9 @@
     <string name="set_other_vault_text">The file stays as it is. Backup copies on this device and the fingerprint are deleted.</string>
     <string name="set_other_vault_waiting">Changes are waiting that are not in the file yet. They will be lost.</string>
     <string name="set_other_vault_accept">Lose the waiting changes</string>
+    <string name="set_other_vault_device">The file cannot be read at the moment. What clearpass keeps on this device may be the last copy of your vault. Export a backup file first.</string>
+    <string name="set_other_vault_device_accept">Delete the copy on this device</string>
+    <string name="set_other_vault_cloud">The connected cloud services are disconnected. The backups there stay.</string>
     <string name="set_disconnect">Disconnect</string>
     <string name="password_wrong">The master password is wrong.</string>
     <string name="change_current">Current master password</string>
@@ -173,6 +176,7 @@
     <string name="backup_export">Export backup file</string>
     <string name="backup_export_detail">Saves the current state to a place of your choice. KeePassXC opens it, too.</string>
     <string name="setup_restore">Restore from a backup</string>
+    <string name="setup_copy_there">A backup of your vault from %1$s is on this device.</string>
     <string name="restore_choose_text">Choose the backup file. It is not changed. clearpass makes a new vault file from it.</string>
     <string name="restore_choose">Choose backup file</string>
     <string name="restore_password_text">Enter the master password that applied when the backup was made.</string>

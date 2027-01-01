@@ -16,6 +16,11 @@ class WebHostTest {
         assertEquals("localhost", hostOf("localhost:3000"))
     }
 
+    /** Java reads them by an old rule, as another site than browsers do: straße as strasse. */
+    @Test fun ambiguousSignsHaveNoHost() {
+        for (address in listOf("https://straße.example", "https://STRAẞE.example", "https://βόλος.example", "https://ΒΌΛΟς.example", "https://a\u200Db.example", "https://a\u200Cb.example")) assertNull(address, hostOf(address))
+    }
+
     @Test fun theHostIsWhatABrowserWouldOpen() {
         assertEquals("evil.com", hostOf("https://bank.example@evil.com/"))
         assertEquals("evil.com", hostOf("https://evil.com/bank.example"))

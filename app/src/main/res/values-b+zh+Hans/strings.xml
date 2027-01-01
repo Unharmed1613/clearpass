@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">文件保持不变。此设备上的安全副本和指纹解锁会被删除。</string>
     <string name="set_other_vault_waiting">有更改尚未写入文件。这些更改会丢失。</string>
     <string name="set_other_vault_accept">放弃尚未写入的更改</string>
+    <string name="set_other_vault_device">目前无法读取文件。clearpass 在此设备上保存的内容可能是你的密码库的最后一份副本。请先导出备份文件。</string>
+    <string name="set_other_vault_device_accept">删除此设备上的副本</string>
+    <string name="set_other_vault_cloud">已连接的云服务会断开连接。存放在那里的备份会保留。</string>
     <string name="set_disconnect">停止使用</string>
     <string name="password_wrong">主密码错误。</string>
     <string name="change_current">当前主密码</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">导出备份文件</string>
     <string name="backup_export_detail">将当前状态保存到你选择的位置。也可以用 KeePassXC 打开。</string>
     <string name="setup_restore">从备份恢复</string>
+    <string name="setup_copy_there">此设备上有你的密码库在 %1$s 的备份。</string>
     <string name="restore_choose_text">请选择备份文件。该文件不会被更改。clearpass 会用它创建一个新的密码库文件。</string>
     <string name="restore_choose">选择备份文件</string>
     <string name="restore_password_text">请输入创建该备份时使用的主密码。</string>

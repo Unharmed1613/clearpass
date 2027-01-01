@@ -24,6 +24,8 @@ import eu.clearpass.app.R
 import eu.clearpass.app.TestVaults
 import eu.clearpass.app.allEntries
 import eu.clearpass.app.entryTitled
+import eu.clearpass.app.importing.ImportedEntry
+import eu.clearpass.app.importing.addImported
 import eu.clearpass.app.secret
 import eu.clearpass.app.session.SessionState
 import eu.clearpass.app.session.SyncState
@@ -282,6 +284,16 @@ class EntryTest : UiTest() {
         val password = session.editor.value!!.draft.password
         assertEquals(20, password.length)
         assertTrue(password != "geheim-laden")
+    }
+
+    /** They decide where a password is filled in, so nobody may miss them. */
+    @Test fun everyAddressIsShown() {
+        val more = mapOf("KP2A_URL" to "https://konto.example", "KP2A_URL_1" to "https://drei.example")
+        showOpen(TestVaults.empty().addImported(listOf(ImportedEntry(emptyList(), EntryDraft("Bank", "erika", "geheim", "https://bank.example", ""), more, emptySet(), emptyList())), now))
+        awaitText("Bank")
+        tap("Bank")
+        for (address in more.values + "https://bank.example") awaitText(address)
+        assertFalse(isShown(compose.activity.resources.getQuantityString(R.plurals.hidden_fields, 2, 2)))
     }
 
     @Test fun hiddenFieldsAreMentioned() {

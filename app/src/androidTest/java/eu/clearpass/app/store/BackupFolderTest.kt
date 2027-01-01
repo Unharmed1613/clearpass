@@ -91,6 +91,15 @@ class BackupFolderTest {
         assertEquals(12, names.size)
     }
 
+    /** The date of the device was ahead for a while. */
+    @Test fun theNewestStateIsMirroredEvenIfItsDateIsTheOldest() = runBlocking {
+        folder.mirror(copies(10))
+        storage.addBackup(byteArrayOf(99), t0.minusSeconds(1000))
+        folder.mirror(storage.backups())
+        assertEquals(10, names.size)
+        assertArrayEquals(byteArrayOf(99), File(target, names.first()).readBytes())
+    }
+
     @Test fun mirrorTwiceAddsNothing() = runBlocking {
         val copies = copies(3)
         folder.mirror(copies)

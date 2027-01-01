@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Dosya olduğu gibi kalır. Bu cihazdaki güvenlik kopyaları ve parmak izi silinir.</string>
     <string name="set_other_vault_waiting">Henüz dosyada olmayan bekleyen değişiklikler var. Bunlar kaybolacak.</string>
     <string name="set_other_vault_accept">Bekleyen değişiklikleri kaybet</string>
+    <string name="set_other_vault_device">Dosya şu anda okunamıyor. clearpass uygulamasının bu cihazda sakladığı kopya, kasanızın son kopyası olabilir. Önce bir yedek dosyası dışa aktarın.</string>
+    <string name="set_other_vault_device_accept">Bu cihazdaki kopyayı sil</string>
+    <string name="set_other_vault_cloud">Bağlı bulut hizmetlerinin bağlantısı kesilir. Oradaki yedekler kalır.</string>
     <string name="set_disconnect">Bağlantıyı kes</string>
     <string name="password_wrong">Ana parola yanlış.</string>
     <string name="change_current">Mevcut ana parola</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Yedek dosyasını dışa aktar</string>
     <string name="backup_export_detail">Güncel durumu seçtiğiniz bir yere kaydeder. Dosya KeePassXC ile de açılır.</string>
     <string name="setup_restore">Yedekten geri yükle</string>
+    <string name="setup_copy_there">Bu cihazda kasanızın bir yedeği var: %1$s.</string>
     <string name="restore_choose_text">Yedek dosyasını seçin. Dosya değiştirilmez. clearpass ondan yeni bir kasa dosyası oluşturur.</string>
     <string name="restore_choose">Yedek dosyasını seç</string>
     <string name="restore_password_text">Yedek alındığında geçerli olan ana parolayı girin.</string>

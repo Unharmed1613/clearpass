@@ -16,6 +16,7 @@ import eu.clearpass.app.ui.theme.LocalClearColors
 import eu.clearpass.app.ui.components.SectionTitle
 import eu.clearpass.app.autofill.unlinkApp
 import eu.clearpass.app.autofill.appLinks
+import eu.clearpass.app.autofill.moreAddresses
 import eu.clearpass.app.ui.Screen
 import eu.clearpass.app.ui.VaultActions
 import eu.clearpass.app.ui.components.ClearCard
@@ -46,7 +47,6 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
     val inBin = vault.isInRecycleBin(id)
     val services = actions.services
     val navigator = services.navigator
-    val browser = LocalUriHandler.current
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
     var unlinking by remember { mutableStateOf<String?>(null) }
 
@@ -75,20 +75,9 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
                 if (fields.password.isNotEmpty()) PasswordRow(fields.password) {
                     ClearIconButton(R.drawable.ic_copy, R.string.copy_password) { services.copy(fields.password, true) }
                 }
-                if (fields.url.isNotEmpty()) TextRow(stringResource(R.string.address), fields.url) {
-                    webAddress(fields.url)?.let { address ->
-                        ClearIconButton(R.drawable.ic_open, R.string.open_address) {
-                            try {
-                                browser.openUri(address)
-                            } catch (_: ActivityNotFoundException) {
-                                // No browser on this device.
-                            } catch (_: IllegalArgumentException) {
-                                // The same, as Compose reports it.
-                            }
-                        }
-                    }
-                    ClearIconButton(R.drawable.ic_copy, R.string.copy_address) { services.copy(fields.url, false) }
-                }
+                if (fields.url.isNotEmpty()) AddressRow(fields.url) { services.copy(fields.url, false) }
+                // They count when filling in, just like the first one.
+                for (address in entry.moreAddresses()) AddressRow(address) { services.copy(address, false) }
                 if (fields.notes.isNotEmpty()) TextRow(stringResource(R.string.notes), fields.notes) {
                     // Notes often hold recovery codes.
                     ClearIconButton(R.drawable.ic_copy, R.string.copy_notes) { services.copy(fields.notes, true) }
@@ -129,5 +118,24 @@ fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
             { close(); actions.editEntry(id, { navigator.back() }) { deleteEntryForever(id, it) } }, close,
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun AddressRow(text: String, onCopy: () -> Unit) {
+    val browser = LocalUriHandler.current
+    TextRow(stringResource(R.string.address), text) {
+        webAddress(text)?.let { address ->
+            ClearIconButton(R.drawable.ic_open, R.string.open_address) {
+                try {
+                    browser.openUri(address)
+                } catch (_: ActivityNotFoundException) {
+                    // No browser on this device.
+                } catch (_: IllegalArgumentException) {
+                    // The same, as Compose reports it.
+                }
+            }
+        }
+        ClearIconButton(R.drawable.ic_copy, R.string.copy_address, onCopy)
     }
 }

@@ -419,7 +419,10 @@ class VaultSession(
         if (open.needsOldPassword) throw OldPasswordFirstException()
     }
 
-    /** Forgets the vault: location, fingerprint and the copies on the device. Never touches the file. Throws [IOException] and changes nothing if the device is full. */
+    /**
+     * Forgets the vault: location, fingerprint, the copies on the device and where backups go. Never touches the file. Throws
+     * [IOException] if the device is full; then the vault stays, but the backups may have ended.
+     */
     suspend fun disconnect() = withContext(NonCancellable) {
         // Locking can come in between, so this is what has to be in the file.
         val last = _state.value as? SessionState.Open
@@ -438,6 +441,7 @@ class VaultSession(
                     // As with every change that cannot be stored.
                 }
             }
+            places.endBackups()
             settings.update {
                 it.copy(location = null, sealedPassword = null, lastPasswordUnlock = null, lastPasswordBoot = null, fasterUnlockDeclined = false, backupFolder = null, googleBackup = false)
             }
@@ -481,8 +485,8 @@ class VaultSession(
         var vault = open.vault
         if (editor != null && !open.needsOldPassword) vault = vault.with(editor, clock.instant()).first
         val draftAdded = editor != null && !open.needsOldPassword && editor.draft != editor.original
-        // Without consent nothing may be dropped from the file. This only makes sure that the store keeps the changes on the device.
-        if (vault.unknownElements.isNotEmpty() && !lossAccepted) vault = if (vault === settled) vault else vault.withoutWarning()
+        // Without consent nothing may be dropped from the file.
+        val onlyOnDevice = vault.unknownElements.isNotEmpty() && !lossAccepted
         val accepted = lossAccepted
         _editor.value = null
         _state.value = SessionState.Locked(vaultName)
@@ -494,7 +498,7 @@ class VaultSession(
                 if (this@VaultSession.store !== store) return@withLock
                 if (vault === settled) draftWasSaved = draftAdded else if (!open.needsOldPassword) {
                     try {
-                        val result = store.save(vault, accepted)
+                        val result = if (onlyOnDevice) store.keepOnDevice(vault) else store.save(vault, accepted)
                         laterNotices = laterNotices + (result as? SaveResult.Saved)?.notices.orEmpty()
                         draftWasSaved = draftAdded
                     } catch (_: IOException) {

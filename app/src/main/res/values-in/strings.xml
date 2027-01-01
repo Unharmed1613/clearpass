@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">File tetap seperti apa adanya. Salinan pengaman di perangkat ini dan sidik jari akan dihapus.</string>
     <string name="set_other_vault_waiting">Ada perubahan menunggu yang belum ada di file. Perubahan itu akan hilang.</string>
     <string name="set_other_vault_accept">Biarkan perubahan yang menunggu hilang</string>
+    <string name="set_other_vault_device">File saat ini tidak dapat dibaca. Yang disimpan clearpass di perangkat ini mungkin salinan terakhir brankas Anda. Ekspor file cadangan terlebih dahulu.</string>
+    <string name="set_other_vault_device_accept">Hapus salinan di perangkat ini</string>
+    <string name="set_other_vault_cloud">Layanan cloud yang terhubung akan diputuskan. Cadangan di sana tetap tersimpan.</string>
     <string name="set_disconnect">Putuskan</string>
     <string name="password_wrong">Sandi utama salah.</string>
     <string name="change_current">Sandi utama saat ini</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Ekspor file cadangan</string>
     <string name="backup_export_detail">Menyimpan keadaan saat ini di tempat pilihan Anda. KeePassXC juga bisa membukanya.</string>
     <string name="setup_restore">Pulihkan dari cadangan</string>
+    <string name="setup_copy_there">Di perangkat ini ada cadangan brankas Anda dari %1$s.</string>
     <string name="restore_choose_text">Pilih file cadangan. File itu tidak diubah. clearpass membuat file brankas baru darinya.</string>
     <string name="restore_choose">Pilih file cadangan</string>
     <string name="restore_password_text">Masukkan sandi utama yang berlaku saat cadangan dibuat.</string>

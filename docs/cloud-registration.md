@@ -8,6 +8,7 @@ app.koofr.net › Preferences › Developer › OAuth applications
 
 - Redirect URIs: `eu.clearpass.app://oauth/koofr`, `eu.clearpass.app.debug://oauth/koofr`
 - Scopes: `mounts.read`, `files.read`, `files.edit`
+- First find out whether Koofr accepts an https address (App Link) as redirect. With the addresses above another app could take over the sign-in, see ADR 0005.
 - Koofr has to approve the app for public use. Ask early.
 - Values: `koofrClientId`, `koofrClientSecret`
 

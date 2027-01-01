@@ -17,11 +17,13 @@ The state that was last confirmed in the vault file. The copies on the device ar
 
 ## Sign-in
 
-Koofr and Dropbox sign in through the browser, Dropbox with PKCE. The tokens are encrypted with a key of the Android keystore and lie outside of every backup. For Google, Play services keep them. Dropbox and Google Drive let clearpass see only its own files. Koofr has no such limit, so its permission covers all files; clearpass touches only the folder `clearpass`. Disconnecting forgets the sign-in and leaves the backups.
+Koofr and Dropbox sign in through the browser, Dropbox with PKCE. The tokens are encrypted with a key of the Android keystore and lie outside of every backup. For Google, Play services keep them. Dropbox and Google Drive let clearpass see only its own files. Koofr has no such limit, so its permission covers all files; clearpass touches only the folder `clearpass`. Disconnecting forgets the sign-in and leaves the backups. Opening another vault disconnects all services, because nobody agreed to have that vault there.
+
+**Open for Koofr.** The way back is an address of our own (`eu.clearpass.app://oauth`), which any other app can claim as well. Without PKCE such an app could use the sign-in, because the client secret can be read from the app, and it would reach all files of the account. Before Koofr is offered, this has to be solved with a verified https address (App Link), or Koofr stays out.
 
 ## Android's own backup
 
-`allowBackup` is on, but the rules let Android take a single folder. It holds one encrypted copy of the vault, and only while the user has this backup switched on. Settings, the fingerprint and the sign-ins at the services are never part of it. No backup agent of our own is needed: if there is no file, there is nothing to take. After a new installation the copy that came back waits until there is a vault again, and is then deleted unless the backup is switched on.
+`allowBackup` is on, but the rules let Android take a single folder. It holds one encrypted copy of the vault, and only while the user has this backup switched on. Settings, the fingerprint and the sign-ins at the services are never part of it. No backup agent of our own is needed: if there is no file, there is nothing to take. After a new installation the copy that came back waits until there is a vault again, and the first screen says that it is there. Once there is a vault, the copy moves to the backup copies on the device unless it is the same: it may be the last copy of another vault. A failed attempt to open or create a vault leaves it alone.
 
 ## Considered Options
 

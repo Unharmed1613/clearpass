@@ -109,6 +109,22 @@ class SettingsTest : UiTest() {
         assertArrayEquals(before, file.content)
     }
 
+    /** The file may be gone for good. */
+    @Test fun disconnectWarnsWhenOnlyTheDeviceHasTheVault() {
+        showSettings()
+        onMain { session.lock() }
+        file.offline = true
+        onMain { session.unlock(TestVaults.PASSWORD) }
+        await { (session.state.value as? SessionState.Open)?.sync is SyncState.FromDevice }
+        onMain { services.navigator.open(Screen.Settings) }
+        scrollAndTap(R.string.set_other_vault)
+        awaitText(R.string.set_other_vault_device)
+        compose.onNode(hasText(text(R.string.set_disconnect)) and hasClickAction()).assertIsNotEnabled()
+        tap(R.string.set_other_vault_device_accept)
+        tap(R.string.set_disconnect)
+        await { session.state.value == SessionState.NoVault }
+    }
+
     @Test fun exportHoldsTheLastChange() {
         showSettings(Screen.Backups)
         add()

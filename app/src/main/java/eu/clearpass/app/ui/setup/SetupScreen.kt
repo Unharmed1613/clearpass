@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import eu.clearpass.app.R
+import eu.clearpass.app.backup.VaultCopy
 import eu.clearpass.app.session.UnlockResult
 import eu.clearpass.app.settings.VaultLocation
 import eu.clearpass.app.ui.Services
@@ -36,6 +38,7 @@ import eu.clearpass.app.ui.components.ClearButton
 import eu.clearpass.app.ui.components.ClearOutlinedButton
 import eu.clearpass.app.ui.components.rememberCreateFile
 import eu.clearpass.app.ui.components.rememberOpenFile
+import eu.clearpass.app.ui.entry.formatTime
 import eu.clearpass.app.ui.theme.LocalClearColors
 import eu.clearpass.app.vault.OpenError
 import kotlinx.coroutines.launch
@@ -61,6 +64,7 @@ fun SetupScreen(services: Services) {
             picked = location?.let { Picked(it, isNew) }
         }
     }
+    val fromGoogle by produceState<VaultCopy?>(null) { value = services.googleCopy() }
     val create = rememberCreateFile(services) { use(it, isNew = true) }
     val open = rememberOpenFile(services) { use(it, isNew = false) }
     fun leave() {
@@ -86,9 +90,15 @@ fun SetupScreen(services: Services) {
             Text(stringResource(R.string.setup_intro), style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
             if (readOnly) ErrorText(R.string.file_read_only)
-            ClearButton(stringResource(R.string.setup_create), { create("clearpass.kdbx") })
+            val copy = fromGoogle
+            if (copy != null) {
+                // Otherwise the user takes the vault for lost and makes a new one.
+                Text(stringResource(R.string.setup_copy_there, formatTime(copy.savedAt)), style = MaterialTheme.typography.bodyLarge)
+                ClearButton(stringResource(R.string.setup_restore), { restoring = true })
+                ClearOutlinedButton(stringResource(R.string.setup_create), { create("clearpass.kdbx") })
+            } else ClearButton(stringResource(R.string.setup_create), { create("clearpass.kdbx") })
             ClearOutlinedButton(stringResource(R.string.setup_open), open)
-            TextButton({ restoring = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_restore)) }
+            if (copy == null) TextButton({ restoring = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_restore)) }
             Text(stringResource(R.string.setup_where), style = MaterialTheme.typography.bodyMedium)
         }
     }

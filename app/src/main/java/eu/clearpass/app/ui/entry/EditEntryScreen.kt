@@ -66,7 +66,8 @@ fun EditEntryScreen(actions: VaultActions) {
                 keyboardOptions = plain(KeyboardType.Password), singleLine = true,
             )
             Field(R.string.address, draft.url, plain(KeyboardType.Uri)) { session.changeDraft(session.current().copy(url = it)) }
-            Field(R.string.notes, draft.notes, KeyboardOptions(KeyboardCapitalization.Sentences), singleLine = false) {
+            // Notes often hold recovery codes.
+            Field(R.string.notes, draft.notes, plain(KeyboardType.Text).copy(capitalization = KeyboardCapitalization.Sentences), singleLine = false) {
                 session.changeDraft(session.current().copy(notes = it))
             }
         }

@@ -71,6 +71,7 @@ class VaultSessionTest {
     private val location = VaultLocation("content://1", "Test.kdbx", "eins")
     private val files = mutableMapOf(location.uri to file)
     private val released = mutableListOf<String>()
+    private var ended = 0
     private val settings = FakeSettings()
 
     private fun dir(location: VaultLocation) = File(folder.root, location.dir)
@@ -81,6 +82,7 @@ class VaultSessionTest {
             override fun store(location: VaultLocation) = VaultStore(file(location), VaultStorage(dir(location)), clock, io)
             override fun file(location: VaultLocation) = files.getValue(location.uri)
             override fun deleteCopies(location: VaultLocation) { dir(location).deleteRecursively() }
+            override suspend fun endBackups() { ended++ }
             override fun release(uri: String) { released += uri }
         }
         return VaultSession(backgroundScope, settings, clock, bootCount = 3, places).also { runCurrent() }
@@ -397,6 +399,44 @@ class VaultSessionTest {
         session.unlock(TestVaults.PASSWORD)
         assertEquals("neu", session.secret(id))
         assertNotNull(session.open.vault.allEntries().find { it.title == "B" })
+    }
+
+    /** The file became reachable again with unknown data, and only then the vault is locked. */
+    @Test fun lockNeverDropsUnknownDataFromAFileReadMeanwhile() = runTest {
+        val unknown = TestVaults.bytes("unknown-xml")
+        file.content = VaultCodec.encode(TestVaults.open("unknown-xml"))
+        val session = opened()
+        val id = session.open.vault.allEntries().first().uuid
+        session.lock()
+        runCurrent()
+        file.offline = true
+        session.unlock(TestVaults.PASSWORD)
+        session.startEditor(id, session.open.vault.root.uuid)
+        session.typeDraft { copy(password = "neu") }
+        file.offline = false
+        file.content = unknown
+        // Reads the file, which makes it the state on the device, too.
+        session.retrySave()
+        runCurrent()
+        assertEquals(SyncState.InFile, session.open.sync)
+        session.lock()
+        runCurrent()
+        assertArrayEquals(unknown, file.content)
+        session.unlock(TestVaults.PASSWORD)
+        assertEquals("neu", session.secret(id))
+    }
+
+    /** The copy that Android brought back can be the last one there is. */
+    @Test fun onlyGivingUpTheVaultEndsTheBackups() = runTest {
+        val session = session()
+        session.connect(location, "falsch")
+        session.create(location, "neu", rounds = 3)
+        assertEquals(0, ended)
+        session.connect(location, TestVaults.PASSWORD)
+        runCurrent()
+        assertEquals(0, ended)
+        session.disconnect()
+        assertEquals(1, ended)
     }
 
     // Master password and file

@@ -91,6 +91,8 @@ fun isAddressField(name: String): Boolean = ADDRESS_FIELD.matches(name)
 
 internal fun addressField(index: Int): String = if (index == 0) ADDRESS else "${ADDRESS}_$index"
 
+/** Besides the one every entry has. */
+fun Entry.moreAddresses(): List<String> = fields.filterKeys(::isAddressField).values.map { it.content }.filter { it.isNotBlank() }
+
 /** Of every address it holds. */
-internal fun Entry.hosts(): List<String> =
-    (listOf(fields.url?.content) + fields.filterKeys(::isAddressField).values.map { it.content }).mapNotNull { hostOf(it.orEmpty()) }
+internal fun Entry.hosts(): List<String> = (listOf(fields.url?.content.orEmpty()) + moreAddresses()).mapNotNull(::hostOf)

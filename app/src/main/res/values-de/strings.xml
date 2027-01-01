@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Die Datei bleibt, wie sie ist. Sicherungskopien auf diesem Gerät und der Fingerabdruck werden gelöscht.</string>
     <string name="set_other_vault_waiting">Es warten Änderungen, die noch nicht in der Datei sind. Sie gehen verloren.</string>
     <string name="set_other_vault_accept">Wartende Änderungen verlieren</string>
+    <string name="set_other_vault_device">Die Datei lässt sich gerade nicht lesen. Was clearpass auf diesem Gerät hat, ist vielleicht die letzte Kopie deines Tresors. Exportiere zuerst eine Backup-Datei.</string>
+    <string name="set_other_vault_device_accept">Kopie auf diesem Gerät löschen</string>
+    <string name="set_other_vault_cloud">Die Verbindung zu den Cloud-Diensten wird getrennt. Die Backups dort bleiben.</string>
     <string name="set_disconnect">Trennen</string>
     <string name="password_wrong">Das Hauptpasswort ist falsch.</string>
     <string name="change_current">Bisheriges Hauptpasswort</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Backup-Datei exportieren</string>
     <string name="backup_export_detail">Speichert den aktuellen Stand an einem Ort deiner Wahl. Auch KeePassXC öffnet sie.</string>
     <string name="setup_restore">Aus Backup wiederherstellen</string>
+    <string name="setup_copy_there">Auf diesem Gerät liegt ein Backup deines Tresors vom %1$s.</string>
     <string name="restore_choose_text">Wähle die Backup-Datei. Sie wird nicht verändert. clearpass legt daraus eine neue Tresordatei an.</string>
     <string name="restore_choose">Backup-Datei auswählen</string>
     <string name="restore_password_text">Gib das Hauptpasswort ein, das galt, als das Backup entstand.</string>

@@ -4,6 +4,7 @@ import eu.clearpass.app.ui.vault.webAddress
 import java.net.IDN
 
 private val HOST = Regex("""[a-z0-9_-]+(\.[a-z0-9_-]+)*""")
+private const val AMBIGUOUS = "ßẞς\u200C\u200D"
 private val NUMERIC = Regex("""[0-9.]+""")
 
 /** The host of a web address without `www.`, null if it is anything else. */
@@ -13,6 +14,8 @@ fun hostOf(address: String): String? {
     // Browsers read a backslash as a slash, so what comes after it is not the host.
     if ('\\' in authority) return null
     val name = authority.substringAfterLast('@').replace(Regex(""":\d*$"""), "").removeSuffix(".")
+    // Java reads these by an old rule, as another site than today's browsers.
+    if (name.any { it in AMBIGUOUS }) return null
     val host = try {
         IDN.toASCII(name).lowercase()
     } catch (_: IllegalArgumentException) {

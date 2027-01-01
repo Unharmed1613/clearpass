@@ -2,7 +2,9 @@ package eu.clearpass.app.backup
 
 import eu.clearpass.app.FakeSettings
 import eu.clearpass.app.settings.VaultLocation
+import eu.clearpass.app.store.VaultStorage
 import java.io.File
+import java.time.Clock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -15,9 +17,12 @@ import org.junit.rules.TemporaryFolder
 class GoogleBackupTest {
     @get:Rule val folder = TemporaryFolder()
     private val settings = FakeSettings()
-    private var vault: ByteArray? = byteArrayOf(1)
+    private val copies by lazy { VaultStorage(File(folder.root, "eins")).also { it.base = byteArrayOf(1) } }
+    private var vault: ByteArray?
+        get() = copies.base
+        set(value) { copies.base = value }
     private val dir get() = File(folder.root, "google-backup")
-    private val backup by lazy { GoogleBackup(dir, settings) { vault } }
+    private val backup by lazy { GoogleBackup(dir, settings, Clock.systemUTC()) { copies } }
     private val location = VaultLocation("content://1", "x", "eins")
 
     @Test fun nothingLiesReadyUntilItIsSwitchedOn() = runTest {
@@ -46,7 +51,8 @@ class GoogleBackupTest {
         assertNull(backup.read())
     }
 
-    @Test fun whatAndroidRestoredWaitsUntilThereIsAVault() = runTest {
+    /** Perhaps the user made a new vault without knowing about it. */
+    @Test fun whatAndroidRestoredWaitsForAVaultAndThenStaysOnTheDevice() = runTest {
         dir.mkdirs()
         File(dir, "base.kdbx").writeBytes(byteArrayOf(9))
         backup.refresh()
@@ -54,6 +60,16 @@ class GoogleBackupTest {
         settings.update { it.copy(location = location) }
         backup.refresh()
         assertNull(backup.read())
+        assertArrayEquals(byteArrayOf(9), copies.backups().single().file.readBytes())
+    }
+
+    @Test fun aCopyOfTheVaultItselfIsNotKeptTwice() = runTest {
+        dir.mkdirs()
+        File(dir, "base.kdbx").writeBytes(byteArrayOf(1))
+        settings.update { it.copy(location = location) }
+        backup.refresh()
+        assertNull(backup.read())
+        assertEquals(0, copies.backups().size)
     }
 
     @Test fun anUnreadVaultNeverReplacesTheCopy() = runTest {

@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Файл останется без изменений. Запасные копии на этом устройстве и отпечаток пальца будут удалены.</string>
     <string name="set_other_vault_waiting">Есть ожидающие изменения, которых ещё нет в файле. Они будут потеряны.</string>
     <string name="set_other_vault_accept">Потерять ожидающие изменения</string>
+    <string name="set_other_vault_device">Сейчас файл не удаётся прочитать. Возможно, то, что clearpass хранит на этом устройстве, — последняя копия вашего хранилища. Сначала экспортируйте файл резервной копии.</string>
+    <string name="set_other_vault_device_accept">Удалить копию на этом устройстве</string>
+    <string name="set_other_vault_cloud">Подключённые облачные сервисы будут отключены. Резервные копии там останутся.</string>
     <string name="set_disconnect">Отключить</string>
     <string name="password_wrong">Неверный мастер-пароль.</string>
     <string name="change_current">Текущий мастер-пароль</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Экспорт резервной копии</string>
     <string name="backup_export_detail">Сохраняет текущее состояние в выбранном вами месте. Файл открывает и KeePassXC.</string>
     <string name="setup_restore">Восстановить из резервной копии</string>
+    <string name="setup_copy_there">На этом устройстве есть резервная копия вашего хранилища: %1$s.</string>
     <string name="restore_choose_text">Выберите файл резервной копии. Он не изменится. clearpass создаст из него новый файл хранилища.</string>
     <string name="restore_choose">Выбрать файл копии</string>
     <string name="restore_password_text">Введите мастер-пароль, который действовал при создании резервной копии.</string>

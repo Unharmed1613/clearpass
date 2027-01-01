@@ -66,6 +66,9 @@ class RestoreTest : UiTest() {
     @Test fun whatAndroidBroughtBackIsOffered() {
         googleCopy = VaultCopy(backup, Instant.EPOCH)
         show()
+        // Otherwise the user takes the vault for lost and makes a new one.
+        val told = hasText(compose.activity.getString(R.string.setup_copy_there, "|").split("|").maxBy { it.length }, substring = true)
+        await { compose.onAllNodes(told).fetchSemanticsNodes().isNotEmpty() }
         tap(R.string.setup_restore)
         tap(R.string.google_backup)
         enter(TestVaults.PASSWORD)

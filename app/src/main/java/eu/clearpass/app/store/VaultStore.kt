@@ -223,6 +223,9 @@ class VaultStore internal constructor(
      */
     suspend fun save(vault: Vault, acceptUnknownLoss: Boolean = false): SaveResult = exclusive { saveNow(vault, acceptUnknownLoss) }
 
+    /** Leaves the file alone, for as long as the user has not answered the question about [Vault.unknownElements]. */
+    suspend fun keepOnDevice(vault: Vault): SaveResult = exclusive { saveNow(vault, acceptUnknownLoss = true, onlyOnDevice = true) }
+
     /**
      * Like [save], but overwrites the file if it does not open. Only after the user agreed: changes made elsewhere may be in
      * it. It is kept as a backup copy.
@@ -235,13 +238,13 @@ class VaultStore internal constructor(
         exclusive { saveNow(vault, acceptUnknownLoss, newCredentials = VaultCodec.credentials(newMasterPassword)) }
 
     private suspend fun saveNow(
-        vault: Vault, acceptUnknownLoss: Boolean, newCredentials: Credentials? = null, replaceUnreadable: Boolean = false,
+        vault: Vault, acceptUnknownLoss: Boolean, newCredentials: Credentials? = null, replaceUnreadable: Boolean = false, onlyOnDevice: Boolean = false,
     ): SaveResult {
         val latest = checkNotNull(current) { "Open the vault first" }
         val fileKey = newCredentials ?: fileCredentials
         check(blockedBy == null) { "Recover or discard the waiting changes first" }
         val nothingToSave = vault === latest && fileKey == null && !replaceUnreadable && storage.pending == null && storage.base != null
-        if (nothingToSave) refresh(latest)?.let { return it }
+        if (nothingToSave && !onlyOnDevice) refresh(latest)?.let { return it }
         if (vault.unknownElements.isNotEmpty() && !acceptUnknownLoss) return SaveResult.KeptOnDevice(vault, KeepReason.UNKNOWN_DATA)
 
         // Something else was saved since this vault was opened, for example by autofill.
@@ -258,6 +261,7 @@ class VaultStore internal constructor(
         storage.pending = myBytes
         val state = mine.asState()
         current = state
+        if (onlyOnDevice) return SaveResult.KeptOnDevice(state, KeepReason.UNKNOWN_DATA)
 
         repeat(MAX_ROUNDS) {
             val remoteBytes = readFile() ?: return SaveResult.KeptOnDevice(state, KeepReason.UNREACHABLE)

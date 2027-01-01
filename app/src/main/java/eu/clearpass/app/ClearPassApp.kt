@@ -65,13 +65,17 @@ class ClearPassApp : Application() {
         val files = PersistedFiles(contentResolver)
         val clipboard = SecretClipboard(this)
         fun storage(location: VaultLocation) = VaultStorage(folder(location))
-        val google = GoogleBackup(File(filesDir, GoogleBackup.FOLDER), store) { storage(it).base }
+        val google = GoogleBackup(File(filesDir, GoogleBackup.FOLDER), store, clock) { storage(it) }
+        lateinit var cloud: CloudBackup
         val places = object : VaultPlaces {
             override fun store(location: VaultLocation) = VaultStore(file(location), storage(location), clock)
             override fun file(location: VaultLocation) = SafVaultFile(contentResolver, Uri.parse(location.uri))
             override fun deleteCopies(location: VaultLocation) {
                 folder(location).deleteRecursively()
-                google.delete()
+            }
+            override suspend fun endBackups() {
+                cloud.disconnectAll()
+                withContext(Dispatchers.IO) { google.delete() }
             }
             override fun release(uri: String) = files.release(uri)
         }
@@ -95,7 +99,7 @@ class ClearPassApp : Application() {
             BackupFolder(contentResolver, Uri.parse(folder)).mirror(withContext(Dispatchers.IO) { storage(location).backups() })
         }
         val playServices = PlayGoogleAccess(this)
-        val cloud = CloudBackup(
+        cloud = CloudBackup(
             CloudConfig.REGISTERED, LinkStore(File(noBackupFilesDir, "cloud-links"), KeystoreSealer),
             OAuth(CloudConfig.REGISTERED, packageName, HttpsTransport, clock::millis), playServices, HttpsTransport,
             vault = {

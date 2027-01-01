@@ -35,6 +35,7 @@ class BackupMirrorTest {
             override fun store(location: VaultLocation) = VaultStore(file, VaultStorage(File(folder.root, location.dir)), Clock.systemUTC(), io)
             override fun file(location: VaultLocation) = file
             override fun deleteCopies(location: VaultLocation) = Unit
+            override suspend fun endBackups() = Unit
             override fun release(uri: String) = Unit
         }
         val session = VaultSession(backgroundScope, settings, Clock.systemUTC(), 1, places)

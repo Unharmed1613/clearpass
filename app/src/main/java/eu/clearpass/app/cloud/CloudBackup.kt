@@ -68,17 +68,17 @@ class CloudBackup(
         oauth.begin(service).also(store::begin).let(oauth::pageFor)
     }
 
-    /** Takes the address the browser came back with. */
-    suspend fun finishSignIn(answer: String) = withContext(Dispatchers.IO) {
+    /** Takes the address the browser came back with. False if it does not connect anything. */
+    suspend fun finishSignIn(answer: String): Boolean = withContext(Dispatchers.IO) {
         val address = try {
             URI(answer)
         } catch (_: URISyntaxException) {
-            return@withContext
+            return@withContext false
         }
         val fields = fieldsOf(address.rawQuery.orEmpty())
         connect {
             // Anyone can open such an address, so an answer nobody waits for is not worth a word.
-            val signIn = fields["state"]?.let(store::takeSignIn) ?: return@withContext
+            val signIn = fields["state"]?.let(store::takeSignIn) ?: return@withContext false
             val code = fields["code"]
             if (code.isNullOrBlank() || !oauth.isFresh(signIn) || address.path != URI(oauth.redirect(signIn.service)).path) throw CloudException("Refused")
             val tokens = oauth.exchange(signIn, code)
@@ -87,7 +87,7 @@ class CloudBackup(
     }
 
     /** [token] is what Play services gave after the user agreed. */
-    suspend fun finishGoogle(token: String) = withContext(Dispatchers.IO) {
+    suspend fun finishGoogle(token: String): Boolean = withContext(Dispatchers.IO) {
         connect {
             val account = google.accountOf(token, transport)
             // Several accounts may be on the phone, so it has to work for this one without a question.
@@ -96,14 +96,16 @@ class CloudBackup(
         }
     }
 
-    private suspend inline fun connect(newLink: () -> CloudLink) {
+    private suspend inline fun connect(newLink: () -> CloudLink): Boolean {
         try {
             store.connect(newLink())
         } catch (_: IOException) {
-            return tell(CloudMessage.NOT_CONNECTED)
+            tell(CloudMessage.NOT_CONNECTED)
+            return false
         }
         tell(CloudMessage.CONNECTED)
         schedule()
+        return true
     }
 
     /** Forgets the sign-in. The backups there stay. */
@@ -112,44 +114,57 @@ class CloudBackup(
         if (links.value.isEmpty()) cancelScheduled()
     }
 
+    /** Before another vault takes the place of this one: nobody agreed to have that one there. The backups stay. Throws [IOException]. */
+    suspend fun disconnectAll() = links.value.forEach { disconnect(it.service) }
+
     /** Saves to every connected service that does not have the current state yet, or to [only] in any case. */
     suspend fun save(only: CloudService? = null): Map<CloudService, SaveResult> = saving.withLock {
-        val current = vault() ?: return emptyMap()
+        val wanted = links.value.filter { only == null || it.service == only }
+        val current = try {
+            vault() ?: return emptyMap()
+        } catch (_: IOException) {
+            return wanted.associate { it.service to failed(it, CloudProblem.NO_ANSWER, SaveResult.FAILED) }
+        }
         val hash = sha256(current.bytes)
-        links.value.filter { only == null || it.service == only }.associate { link ->
+        wanted.associate { link ->
             val done = only == null && hash == link.savedHash && link.problem == null
             link.service to if (done) SaveResult.UNCHANGED else saveTo(link, current, hash)
         }
     }
 
     private suspend fun saveTo(link: CloudLink, current: CurrentVault, hash: String): SaveResult = withContext(Dispatchers.IO) {
-        fun failed(problem: CloudProblem, result: SaveResult): SaveResult {
-            try {
-                store.update(link.id) { it.copy(problem = problem) }
-            } catch (_: IOException) {
-                // The device is full, too. The result still tells.
-            }
-            return result
-        }
         try {
             val files = filesOf(link)
             val now = clock.instant()
-            files.write(backupName(now, current.id), current.bytes)
+            val name = backupName(now, current.id)
+            files.write(name, current.bytes)
             store.update(link.id) { it.copy(savedAt = now.toEpochMilli(), savedHash = hash, problem = null) }
-            tidyUp(files, current.id)
+            tidyUp(files, current.id, name)
             SaveResult.SAVED
         } catch (_: SignInNeededException) {
-            failed(CloudProblem.SIGN_IN_AGAIN, SaveResult.SIGN_IN_AGAIN)
+            failed(link, CloudProblem.SIGN_IN_AGAIN, SaveResult.SIGN_IN_AGAIN)
         } catch (_: StorageFullException) {
-            failed(CloudProblem.STORAGE_FULL, SaveResult.FULL)
+            failed(link, CloudProblem.STORAGE_FULL, SaveResult.FULL)
         } catch (_: IOException) {
-            failed(CloudProblem.NO_ANSWER, SaveResult.FAILED)
+            failed(link, CloudProblem.NO_ANSWER, SaveResult.FAILED)
         }
     }
 
-    /** Only backups of this vault on this installation. When it fails, the next backup does it. */
-    private suspend fun tidyUp(files: CloudFiles, vaultId: String) = try {
-        backupsIn(files.list()).filter { it.vaultId == vaultId }.drop(KEPT).forEach { files.delete(it.file) }
+    private suspend fun failed(link: CloudLink, problem: CloudProblem, result: SaveResult): SaveResult = withContext(Dispatchers.IO) {
+        try {
+            store.update(link.id) { it.copy(problem = problem) }
+        } catch (_: IOException) {
+            // The device is full, too. The result still tells.
+        }
+        result
+    }
+
+    /**
+     * Only backups of this vault on this installation, and never the [newest] one: after the date of the device was ahead, it
+     * looks like the oldest. When it fails, the next backup does it.
+     */
+    private suspend fun tidyUp(files: CloudFiles, vaultId: String, newest: String) = try {
+        backupsIn(files.list()).filter { it.vaultId == vaultId && it.file.name != newest }.drop(KEPT - 1).forEach { files.delete(it.file) }
     } catch (_: IOException) {
         // The backup itself is safe.
     }

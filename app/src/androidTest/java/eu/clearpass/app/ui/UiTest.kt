@@ -124,6 +124,7 @@ abstract class UiTest {
         override fun store(location: VaultLocation) = VaultStore(file(location), storage(location), Clock.systemUTC())
         override fun file(location: VaultLocation) = files.getValue(location.uri)
         override fun deleteCopies(location: VaultLocation) { File(folder.root, location.dir).deleteRecursively() }
+        override suspend fun endBackups() = cloud.disconnectAll()
         override fun release(uri: String) = Unit
     }
 

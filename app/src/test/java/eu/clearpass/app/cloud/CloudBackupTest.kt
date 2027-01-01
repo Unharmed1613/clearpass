@@ -1,6 +1,7 @@
 package eu.clearpass.app.cloud
 
 import java.io.File
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -28,6 +29,7 @@ class CloudBackupTest {
         override fun instant() = now
     }
     private var vault: CurrentVault? = CurrentVault("00aa11bb", byteArrayOf(1, 2, 3))
+    private var unreadable = false
     private var scheduled = 0
     private val config = CloudConfig(dropboxAppKey = "key", googleRegistered = true)
     private val file by lazy { File(folder.root, "links") }
@@ -37,7 +39,7 @@ class CloudBackupTest {
     @Before fun start() {
         store = LinkStore(file, FakeSealer)
         val oauth = OAuth(config, "eu.test", dropbox, clock::millis)
-        cloud = CloudBackup(config, store, oauth, google, dropbox, { vault }, clock, { scheduled++ }, { scheduled = 0 })
+        cloud = CloudBackup(config, store, oauth, google, dropbox, { if (unreadable) throw IOException() else vault }, clock, { scheduled++ }, { scheduled = 0 })
     }
 
     private val link get() = cloud.links.value.single { it.service == CloudService.DROPBOX }
@@ -62,7 +64,7 @@ class CloudBackupTest {
 
     @Test fun strangersAnswersCountForNothing() = runBlocking {
         val state = beginSignIn()
-        for (answer in listOf("eu.test://oauth/dropbox?code=c&state=wrong", "eu.test://oauth/dropbox?code=c", "eu.test://oauth/dropbox", "eu.test://oauth/ x")) cloud.finishSignIn(answer)
+        for (answer in listOf("eu.test://oauth/dropbox?code=c&state=wrong", "eu.test://oauth/dropbox?code=c", "eu.test://oauth/dropbox", "eu.test://oauth/ x")) assertFalse(answer, cloud.finishSignIn(answer))
         assertNull(cloud.message.value)
         cloud.finishSignIn("eu.test://oauth/dropbox?error=access_denied&state=$state")
         assertEquals(CloudMessage.NOT_CONNECTED, cloud.message.value)
@@ -117,6 +119,33 @@ class CloudBackupTest {
         assertEquals(12, dropbox.files.size)
         assertTrue(dropbox.files.keys.containsAll(others))
         assertEquals(now, cloud.backups(CloudService.DROPBOX)!!.first().savedAt)
+    }
+
+    /** The date of the device was ahead for a while. */
+    @Test fun theNewBackupStaysEvenIfItsDateIsTheOldest() = runBlocking {
+        connect()
+        repeat(10) { now += Duration.ofHours(1); change(it); save() }
+        now -= Duration.ofDays(400)
+        change(99)
+        assertEquals(SaveResult.SAVED, save())
+        assertEquals(10, dropbox.files.size)
+        assertArrayEquals(byteArrayOf(99), cloud.backups(CloudService.DROPBOX)!!.single { it.savedAt == now }.let { cloud.read(CloudService.DROPBOX, it) })
+    }
+
+    @Test fun anUnreadableVaultIsAFailedBackup() = runBlocking {
+        connect()
+        unreadable = true
+        assertEquals(SaveResult.FAILED, save())
+        assertEquals(CloudProblem.NO_ANSWER, link.problem)
+    }
+
+    @Test fun anotherVaultNeedsANewConnection() = runBlocking {
+        connect()
+        save()
+        cloud.disconnectAll()
+        assertTrue(cloud.links.value.isEmpty())
+        assertEquals(0, scheduled)
+        assertEquals(1, dropbox.files.size)
     }
 
     @Test fun aCutOffUploadDeletesNothingAndIsNotCalledSaved() = runBlocking {

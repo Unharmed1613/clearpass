@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Le fichier reste tel quel. Les copies locales sur cet appareil et l’empreinte digitale sont supprimées.</string>
     <string name="set_other_vault_waiting">Des modifications en attente ne sont pas encore dans le fichier. Elles seront perdues.</string>
     <string name="set_other_vault_accept">Perdre les modifications en attente</string>
+    <string name="set_other_vault_device">Le fichier est illisible pour le moment. Ce que clearpass garde sur cet appareil est peut-être la dernière copie de votre coffre. Exportez d’abord un fichier de sauvegarde.</string>
+    <string name="set_other_vault_device_accept">Supprimer la copie sur cet appareil</string>
+    <string name="set_other_vault_cloud">Les services cloud connectés sont déconnectés. Les sauvegardes qui s’y trouvent sont conservées.</string>
     <string name="set_disconnect">Déconnecter</string>
     <string name="password_wrong">Le mot de passe principal est incorrect.</string>
     <string name="change_current">Mot de passe principal actuel</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Exporter une sauvegarde</string>
     <string name="backup_export_detail">Enregistre l’état actuel à l’emplacement de votre choix. KeePassXC l’ouvre aussi.</string>
     <string name="setup_restore">Restaurer une sauvegarde</string>
+    <string name="setup_copy_there">Une sauvegarde de votre coffre du %1$s se trouve sur cet appareil.</string>
     <string name="restore_choose_text">Choisissez le fichier de sauvegarde. Il n’est pas modifié. clearpass crée un nouveau fichier de coffre à partir de celui-ci.</string>
     <string name="restore_choose">Choisir la sauvegarde</string>
     <string name="restore_password_text">Saisissez le mot de passe principal qui était valable au moment de la sauvegarde.</string>

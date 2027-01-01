@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Plik pozostaje bez zmian. Kopie bezpieczeństwa na tym urządzeniu i odcisk palca zostaną usunięte.</string>
     <string name="set_other_vault_waiting">Oczekują zmiany, których nie ma jeszcze w pliku. Zostaną utracone.</string>
     <string name="set_other_vault_accept">Utrać oczekujące zmiany</string>
+    <string name="set_other_vault_device">Pliku nie można teraz odczytać. To, co clearpass przechowuje na tym urządzeniu, może być ostatnią kopią Twojego sejfu. Najpierw wyeksportuj plik kopii zapasowej.</string>
+    <string name="set_other_vault_device_accept">Usuń kopię na tym urządzeniu</string>
+    <string name="set_other_vault_cloud">Połączone usługi w chmurze zostaną rozłączone. Kopie zapasowe, które tam są, pozostaną.</string>
     <string name="set_disconnect">Odłącz</string>
     <string name="password_wrong">Hasło główne jest błędne.</string>
     <string name="change_current">Obecne hasło główne</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Eksportuj kopię zapasową</string>
     <string name="backup_export_detail">Zapisuje obecny stan w wybranym miejscu. Plik otwiera też KeePassXC.</string>
     <string name="setup_restore">Przywróć z kopii zapasowej</string>
+    <string name="setup_copy_there">Na tym urządzeniu jest kopia zapasowa Twojego sejfu z %1$s.</string>
     <string name="restore_choose_text">Wybierz plik kopii zapasowej. Nie zostanie zmieniony. clearpass utworzy z niego nowy plik sejfu.</string>
     <string name="restore_choose">Wybierz plik kopii</string>
     <string name="restore_password_text">Wpisz hasło główne, które obowiązywało w chwili tworzenia kopii zapasowej.</string>

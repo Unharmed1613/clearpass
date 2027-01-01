@@ -71,6 +71,9 @@ interface VaultPlaces {
     /** Deletes what clearpass keeps on the device. Never touches the vault file. */
     fun deleteCopies(location: VaultLocation)
 
+    /** The user gives up the vault: nothing of it may be backed up any longer, and no other vault to the same place. Throws [IOException]. */
+    suspend fun endBackups()
+
     /** Gives back the lasting access to the file. */
     fun release(uri: String)
 }

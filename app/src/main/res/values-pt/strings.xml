@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">O arquivo fica como está. As cópias de segurança neste dispositivo e a impressão digital serão excluídas.</string>
     <string name="set_other_vault_waiting">Há alterações pendentes que ainda não estão no arquivo. Elas serão perdidas.</string>
     <string name="set_other_vault_accept">Perder as alterações pendentes</string>
+    <string name="set_other_vault_device">No momento, não é possível ler o arquivo. O que o clearpass guarda neste dispositivo pode ser a última cópia do seu cofre. Exporte antes um arquivo de backup.</string>
+    <string name="set_other_vault_device_accept">Excluir a cópia neste dispositivo</string>
+    <string name="set_other_vault_cloud">Os serviços de nuvem conectados serão desconectados. Os backups que estão lá são mantidos.</string>
     <string name="set_disconnect">Desconectar</string>
     <string name="password_wrong">A senha principal está incorreta.</string>
     <string name="change_current">Senha principal atual</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Exportar arquivo de backup</string>
     <string name="backup_export_detail">Salva o estado atual em um local à sua escolha. O KeePassXC também abre o arquivo.</string>
     <string name="setup_restore">Restaurar de um backup</string>
+    <string name="setup_copy_there">Há um backup do seu cofre de %1$s neste dispositivo.</string>
     <string name="restore_choose_text">Escolha o arquivo de backup. Ele não será alterado. O clearpass cria um novo arquivo de cofre a partir dele.</string>
     <string name="restore_choose">Escolher arquivo de backup</string>
     <string name="restore_password_text">Digite a senha principal que valia quando o backup foi feito.</string>

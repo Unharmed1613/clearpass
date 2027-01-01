@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">يبقى الملف كما هو. سيتم حذف نسخ الأمان الموجودة على هذا الجهاز وإعداد فتح القفل ببصمة الإصبع.</string>
     <string name="set_other_vault_waiting">هناك تغييرات معلّقة ليست في الملف بعد. ستُفقد هذه التغييرات.</string>
     <string name="set_other_vault_accept">فقدان التغييرات المعلّقة</string>
+    <string name="set_other_vault_device">لا يمكن قراءة الملف حاليًا. قد يكون ما يحتفظ به clearpass على هذا الجهاز آخر نسخة من خزنتك. صدّر ملف نسخة احتياطية أولًا.</string>
+    <string name="set_other_vault_device_accept">حذف النسخة الموجودة على هذا الجهاز</string>
+    <string name="set_other_vault_cloud">سيتم قطع الاتصال بالخدمات السحابية المتصلة. تبقى النسخ الاحتياطية الموجودة هناك.</string>
     <string name="set_disconnect">إيقاف الاستخدام</string>
     <string name="password_wrong">كلمة المرور الرئيسية غير صحيحة.</string>
     <string name="change_current">كلمة المرور الرئيسية الحالية</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">تصدير ملف نسخة احتياطية</string>
     <string name="backup_export_detail">يحفظ الحالة الحالية في مكان تختاره. يمكن فتح الملف في KeePassXC أيضًا.</string>
     <string name="setup_restore">استعادة من نسخة احتياطية</string>
+    <string name="setup_copy_there">توجد على هذا الجهاز نسخة احتياطية من خزنتك بتاريخ %1$s.</string>
     <string name="restore_choose_text">اختر ملف النسخة الاحتياطية. لن يتم تغييره. سينشئ clearpass منه ملف خزنة جديدًا.</string>
     <string name="restore_choose">اختيار ملف النسخة الاحتياطية</string>
     <string name="restore_password_text">أدخل كلمة المرور الرئيسية التي كانت سارية عند إنشاء النسخة الاحتياطية.</string>

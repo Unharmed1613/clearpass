@@ -17,7 +17,9 @@ class BackupFolder(private val resolver: ContentResolver, private val treeUri: U
         try {
             val there = ownFiles()
             val wanted = copies.map { PREFIX + it.file.name }
-            val keep = (there.keys + wanted).distinct().sortedWith(newestFirst).take(max).toSet()
+            // After the date of the device was ahead, the last state looks like the oldest.
+            val last = copies.maxByOrNull { it.file.lastModified() }?.let { PREFIX + it.file.name }
+            val keep = (listOfNotNull(last) + (there.keys + wanted).sortedWith(newestFirst)).distinct().take(max).toSet()
             for (copy in copies) {
                 val name = PREFIX + copy.file.name
                 if (name in keep && name !in there) add(name, copy.file.readBytes())

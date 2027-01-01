@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Datoteka ostane, kakršna je. Rezervne kopije v tej napravi in prstni odtis se izbrišejo.</string>
     <string name="set_other_vault_waiting">Čakajo spremembe, ki jih še ni v datoteki. Izgubljene bodo.</string>
     <string name="set_other_vault_accept">Izgubi čakajoče spremembe</string>
+    <string name="set_other_vault_device">Datoteke trenutno ni mogoče prebrati. To, kar clearpass hrani v tej napravi, je morda zadnja kopija tvojega trezorja. Najprej izvozi datoteko varnostne kopije.</string>
+    <string name="set_other_vault_device_accept">Izbriši kopijo v tej napravi</string>
+    <string name="set_other_vault_cloud">Povezane storitve v oblaku se odklopijo. Varnostne kopije tam ostanejo.</string>
     <string name="set_disconnect">Odklopi</string>
     <string name="password_wrong">Glavno geslo je napačno.</string>
     <string name="change_current">Trenutno glavno geslo</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Izvozi varnostno kopijo</string>
     <string name="backup_export_detail">Shrani trenutno stanje na mesto po tvoji izbiri. Datoteko odpre tudi KeePassXC.</string>
     <string name="setup_restore">Obnovi iz varnostne kopije</string>
+    <string name="setup_copy_there">V tej napravi je varnostna kopija tvojega trezorja: %1$s.</string>
     <string name="restore_choose_text">Izberi datoteko z varnostno kopijo. Ta se ne spremeni. clearpass iz nje ustvari novo datoteko trezorja.</string>
     <string name="restore_choose">Izberi varnostno kopijo</string>
     <string name="restore_password_text">Vnesi glavno geslo, ki je veljalo, ko je varnostna kopija nastala.</string>

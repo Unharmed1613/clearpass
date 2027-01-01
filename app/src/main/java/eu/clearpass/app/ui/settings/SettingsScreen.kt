@@ -9,6 +9,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,7 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
         }
     }
 
+    val links by services.cloud.links.collectAsState()
     val close = { dialog = null }
     when (dialog) {
         SettingsDialog.LEAVING -> DurationDialog(R.string.set_leaving, AppSettings.LEAVING_CHOICES, settings.lockAfterLeavingSeconds, { seconds ->
@@ -103,7 +105,7 @@ fun SettingsScreen(actions: VaultActions, settings: AppSettings, open: SessionSt
             },
             close, close, title = stringResource(R.string.set_fingerprint),
         )
-        SettingsDialog.OTHER_VAULT -> OtherVaultDialog(open.hasWaitingChanges, {
+        SettingsDialog.OTHER_VAULT -> OtherVaultDialog(open.wouldLose, links.isNotEmpty(), {
             close()
             services.scope.launch {
                 val problem = actions.whileOpen {
@@ -130,9 +132,9 @@ private fun duration(seconds: Int): String = when {
 private fun DurationDialog(title: Int, choices: List<Int>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) =
     ChoiceDialog(stringResource(title), choices.map { it to duration(it) }, selected, onPick, onDismiss)
 
-/** While changes are [waiting], losing them has to be agreed to separately. */
+/** What is in no file has to be given up separately. */
 @Composable
-private fun OtherVaultDialog(waiting: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun OtherVaultDialog(loss: Loss?, inCloud: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     var accepted by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -140,15 +142,28 @@ private fun OtherVaultDialog(waiting: Boolean, onConfirm: () -> Unit, onDismiss:
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.set_other_vault_text))
-                if (waiting) {
-                    Text(stringResource(R.string.set_other_vault_waiting))
-                    CheckRow(stringResource(R.string.set_other_vault_accept), accepted) { accepted = it }
+                if (inCloud) Text(stringResource(R.string.set_other_vault_cloud))
+                if (loss != null) {
+                    Text(stringResource(loss.text))
+                    CheckRow(stringResource(loss.accept), accepted) { accepted = it }
                 }
             }
         },
-        confirmButton = { TextButton(onConfirm, enabled = accepted || !waiting) { Text(stringResource(R.string.set_disconnect)) } },
+        confirmButton = { TextButton(onConfirm, enabled = accepted || loss == null) { Text(stringResource(R.string.set_disconnect)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
-private val SessionState.Open.hasWaitingChanges get() = needsOldPassword || (sync != SyncState.InFile && sync !is SyncState.FromDevice)
+private enum class Loss(val text: Int, val accept: Int) {
+    CHANGES(R.string.set_other_vault_waiting, R.string.set_other_vault_accept),
+
+    /** The file may be gone for good. */
+    VAULT(R.string.set_other_vault_device, R.string.set_other_vault_device_accept),
+}
+
+private val SessionState.Open.wouldLose get() = when {
+    needsOldPassword -> Loss.CHANGES
+    sync is SyncState.FromDevice -> Loss.VAULT
+    sync != SyncState.InFile -> Loss.CHANGES
+    else -> null
+}

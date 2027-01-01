@@ -17,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -38,8 +40,10 @@ fun PasswordField(
     // Another password manager must not offer to keep the master password. Dialogs have a window of their own, so this is not left to the activity.
     val view = LocalView.current
     SideEffect { view.rootView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
+    // The field itself tells screen readers and every other accessibility service what was typed, also while it is hidden.
+    val told = if (visible) modifier else modifier.semantics { editableText = AnnotatedString("•".repeat(state.text.length)) }
     OutlinedSecureTextField(
-        state, modifier.fillMaxWidth(), textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr), label = { Text(label) }, isError = error != null,
+        state, told.fillMaxWidth(), textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr), label = { Text(label) }, isError = error != null,
         supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
         trailingIcon = {
             if (visible) ClearIconButton(R.drawable.ic_hide, R.string.hide) { visible = false }

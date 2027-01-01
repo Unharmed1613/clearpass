@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">Het bestand blijft zoals het is. Reservekopieën op dit apparaat en de vingerafdruk worden verwijderd.</string>
     <string name="set_other_vault_waiting">Er wachten wijzigingen die nog niet in het bestand staan. Die gaan verloren.</string>
     <string name="set_other_vault_accept">Wachtende wijzigingen verliezen</string>
+    <string name="set_other_vault_device">Het bestand kan nu niet worden gelezen. Wat clearpass op dit apparaat bewaart, is misschien de laatste kopie van je kluis. Exporteer eerst een back-upbestand.</string>
+    <string name="set_other_vault_device_accept">Kopie op dit apparaat verwijderen</string>
+    <string name="set_other_vault_cloud">De verbonden clouddiensten worden losgekoppeld. De back-ups daar blijven bewaard.</string>
     <string name="set_disconnect">Loskoppelen</string>
     <string name="password_wrong">Het hoofdwachtwoord is onjuist.</string>
     <string name="change_current">Huidig hoofdwachtwoord</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Back-upbestand exporteren</string>
     <string name="backup_export_detail">Slaat de huidige stand op een plek naar keuze op. Ook KeePassXC kan het bestand openen.</string>
     <string name="setup_restore">Back-up terugzetten</string>
+    <string name="setup_copy_there">Op dit apparaat staat een back-up van je kluis van %1$s.</string>
     <string name="restore_choose_text">Kies het back-upbestand. Het wordt niet gewijzigd. clearpass maakt er een nieuw kluisbestand van.</string>
     <string name="restore_choose">Back-upbestand kiezen</string>
     <string name="restore_password_text">Voer het hoofdwachtwoord in dat gold toen de back-up werd gemaakt.</string>

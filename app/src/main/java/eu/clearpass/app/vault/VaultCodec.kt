@@ -1,6 +1,7 @@
 package eu.clearpass.app.vault
 
 import app.keemobile.kotpass.cryptography.EncryptedValue
+import app.keemobile.kotpass.cryptography.format.KdfProvider
 import app.keemobile.kotpass.database.Credentials
 import app.keemobile.kotpass.database.KeePassDatabase
 import app.keemobile.kotpass.database.decode
@@ -67,6 +68,7 @@ object VaultCodec {
         val major = intAt(bytes, 8) ushr 16
         if (intAt(bytes, 4) != SIGNATURE_KDBX || major !in 3..4) throw VaultException(OpenError.UnsupportedVersion)
 
+        if (asksForAbsurdWork(bytes, credentials)) throw VaultException(OpenError.WrongPasswordOrDamaged)
         val parser = VaultXmlParser()
         val db = try {
             KeePassDatabase.decode(bytes.inputStream(), credentials, contentParser = parser)
@@ -79,6 +81,30 @@ object VaultCodec {
         } ?: throw VaultException(OpenError.WrongPasswordOrDamaged)
         return Vault(db.withUniqueIds(), parser.found)
     }
+
+    /**
+     * The header says how much work the key takes, and nothing in the file can be checked before that work is done. Whoever can
+     * change the file could make every unlock hang. Reads only the header.
+     */
+    private fun asksForAbsurdWork(bytes: ByteArray, credentials: Credentials): Boolean {
+        val look = object : KdfProvider {
+            var absurd = false
+            override fun transformKey(kdfParameters: KdfParameters, compositeKey: ByteArray): ByteArray {
+                absurd = KdfTuning.isAbsurd(kdfParameters)
+                throw LookedException()
+            }
+        }
+        try {
+            KeePassDatabase.decode(bytes.inputStream(), credentials, kdfProvider = look)
+        } catch (_: Exception) {
+            // Always. A header that cannot be read is reported when opening it.
+        } catch (_: OutOfMemoryError) {
+            // The same.
+        }
+        return look.absurd
+    }
+
+    private class LookedException : Exception()
 
     /** As slow as unlocking, because the key is derived anew each time. */
     fun encode(vault: Vault): ByteArray = ByteArrayOutputStream().also { out ->

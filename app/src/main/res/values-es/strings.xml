@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">El archivo se queda como está. Se eliminan las copias locales de este dispositivo y la huella digital.</string>
     <string name="set_other_vault_waiting">Hay cambios pendientes que todavía no están en el archivo. Se perderán.</string>
     <string name="set_other_vault_accept">Perder los cambios pendientes</string>
+    <string name="set_other_vault_device">Ahora mismo no se puede leer el archivo. Lo que clearpass guarda en este dispositivo puede ser la última copia de tu caja fuerte. Exporta antes un archivo de copia de seguridad.</string>
+    <string name="set_other_vault_device_accept">Eliminar la copia de este dispositivo</string>
+    <string name="set_other_vault_cloud">Se desconectan los servicios en la nube. Las copias de seguridad que hay allí se conservan.</string>
     <string name="set_disconnect">Desconectar</string>
     <string name="password_wrong">La contraseña maestra es incorrecta.</string>
     <string name="change_current">Contraseña maestra actual</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">Exportar copia de seguridad</string>
     <string name="backup_export_detail">Guarda el estado actual en la ubicación que elijas. También se abre con KeePassXC.</string>
     <string name="setup_restore">Restaurar una copia de seguridad</string>
+    <string name="setup_copy_there">En este dispositivo hay una copia de seguridad de tu caja fuerte del %1$s.</string>
     <string name="restore_choose_text">Elige el archivo de la copia de seguridad. No se modifica. clearpass crea a partir de él un nuevo archivo de caja fuerte.</string>
     <string name="restore_choose">Elegir copia de seguridad</string>
     <string name="restore_password_text">Introduce la contraseña maestra que era válida cuando se hizo la copia de seguridad.</string>

@@ -158,6 +158,9 @@
     <string name="set_other_vault_text">檔案維持不變。這部裝置上的安全副本和指紋解鎖會遭到刪除。</string>
     <string name="set_other_vault_waiting">有變更尚未寫入檔案。這些變更會遺失。</string>
     <string name="set_other_vault_accept">放棄尚未寫入的變更</string>
+    <string name="set_other_vault_device">目前無法讀取檔案。clearpass 在這部裝置上保存的內容可能是你的密碼庫的最後一份副本。請先匯出備份檔案。</string>
+    <string name="set_other_vault_device_accept">刪除這部裝置上的副本</string>
+    <string name="set_other_vault_cloud">已連結的雲端服務會中斷連結。存放在那裡的備份會保留。</string>
     <string name="set_disconnect">停止使用</string>
     <string name="password_wrong">主密碼錯誤。</string>
     <string name="change_current">目前的主密碼</string>
@@ -172,6 +175,7 @@
     <string name="backup_export">匯出備份檔案</string>
     <string name="backup_export_detail">將目前的狀態儲存到你選擇的位置。也可以用 KeePassXC 開啟。</string>
     <string name="setup_restore">從備份還原</string>
+    <string name="setup_copy_there">這部裝置上有你的密碼庫在 %1$s 的備份。</string>
     <string name="restore_choose_text">請選擇備份檔案。這個檔案不會變更。clearpass 會用它建立新的密碼庫檔案。</string>
     <string name="restore_choose">選擇備份檔案</string>
     <string name="restore_password_text">請輸入建立這個備份時使用的主密碼。</string>
