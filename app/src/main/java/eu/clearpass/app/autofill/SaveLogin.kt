@@ -5,6 +5,8 @@ import eu.clearpass.app.vault.EntryDraft
 import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.addEntry
 import eu.clearpass.app.vault.editEntry
+import eu.clearpass.app.vault.filledDraft
+import eu.clearpass.app.vault.hasPlaceholder
 import eu.clearpass.app.vault.toDraft
 import java.time.Instant
 import java.util.UUID
@@ -21,11 +23,13 @@ sealed interface SavePlan {
 }
 
 fun Vault.planSave(target: FillTarget, login: Login): SavePlan {
+    // A page could have a reference saved for itself and get another password filled in next time.
+    if (hasPlaceholder(login.userName) || hasPlaceholder(login.password)) return SavePlan.Known
     val all = matches(target)
-    val candidates = if (login.userName.isEmpty()) all else all.filter { it.toDraft().userName.equals(login.userName, ignoreCase = true) }
+    val candidates = if (login.userName.isEmpty()) all else all.filter { filledDraft(it).userName.equals(login.userName, ignoreCase = true) }
     val only = candidates.singleOrNull()
     return when {
-        candidates.any { it.toDraft().password == login.password } -> SavePlan.Known
+        candidates.any { filledDraft(it).password == login.password } -> SavePlan.Known
         candidates.isEmpty() -> SavePlan.Add
         only != null && login.userName.isNotEmpty() && only.check(target) == Check.FITS && only.isExactlyFor(target) -> SavePlan.Update(only.uuid)
         else -> SavePlan.Ask(candidates.map { it.uuid })

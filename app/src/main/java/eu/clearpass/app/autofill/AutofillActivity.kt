@@ -24,7 +24,7 @@ import eu.clearpass.app.ui.autofill.AutofillTask
 import eu.clearpass.app.ui.autofill.AutofillUi
 import eu.clearpass.app.ui.theme.ClearPassTheme
 import eu.clearpass.app.vault.EntryDraft
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.filledDraft
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -70,7 +70,7 @@ class AutofillActivity : FragmentActivity() {
     /** The entry picked in Android's list, if the vault is open and there is nothing to ask. */
     private fun readyEntry(task: AutofillTask.Fill): EntryDraft? {
         val vault = (app.services.session.state.value as? SessionState.Open)?.vault ?: return null
-        return task.entryId?.let(vault::entry)?.takeIf { it.check(task.target) == Check.FITS }?.toDraft()
+        return task.entryId?.let(vault::entry)?.takeIf { it.check(task.target) == Check.FITS }?.let(vault::filledDraft)
     }
 
     private fun fill(task: AutofillTask, login: Login, title: String) {

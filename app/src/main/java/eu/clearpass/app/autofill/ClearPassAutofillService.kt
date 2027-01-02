@@ -14,7 +14,7 @@ import android.view.autofill.AutofillId
 import eu.clearpass.app.ClearPassApp
 import eu.clearpass.app.R
 import eu.clearpass.app.session.SessionState
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.filledDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -63,7 +63,7 @@ class ClearPassAutofillService : AutofillService() {
         val most = room?.let { (it.count - 1).coerceIn(0, MOST) } ?: MOST
         val shown = state.vault.matches(target).take(most)
         shown.forEachIndexed { i, entry ->
-            val draft = entry.toDraft()
+            val draft = state.vault.filledDraft(entry)
             val title = draft.title.ifBlank { getString(R.string.untitled) }
             // Never holds the password itself: Android keeps the suggestion, and it must not fill in anything once the vault is locked.
             response.addDataset(askingDataset(ids, title, draft.userName, room?.spec(i), AutofillActivity.fill(this, target, ids, entry.uuid)))

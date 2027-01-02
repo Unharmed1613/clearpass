@@ -33,7 +33,7 @@ import eu.clearpass.app.vault.deleteEntryForever
 import eu.clearpass.app.vault.moveEntry
 import eu.clearpass.app.vault.recycleEntry
 import eu.clearpass.app.vault.restoreEntry
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.filledDraft
 import java.util.UUID
 
 private enum class EntryDialog { MOVE, DELETE }
@@ -42,7 +42,7 @@ private enum class EntryDialog { MOVE, DELETE }
 fun EntryScreen(actions: VaultActions, vault: Vault, id: UUID) {
     // Gone after a merge. The screen closes in a moment.
     val entry = vault.entry(id) ?: return
-    val fields = entry.toDraft()
+    val fields = vault.filledDraft(entry)
     val folder = vault.folderOf(id) ?: return
     val inBin = vault.isInRecycleBin(id)
     val services = actions.services

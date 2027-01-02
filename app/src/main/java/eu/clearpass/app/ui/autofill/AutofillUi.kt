@@ -59,7 +59,7 @@ import eu.clearpass.app.ui.vault.ItemRow
 import eu.clearpass.app.ui.vault.SearchField
 import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.search
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.filledDraft
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -114,7 +114,7 @@ private fun FillLogin(actions: VaultActions, open: SessionState.Open, task: Auto
     fun fill(entry: Entry) {
         // Can have changed by a merge since the question was asked.
         if (entry.check(target) == Check.OTHER_SIGNATURE) asked = entry.uuid
-        else entry.toDraft().let { onFill(Login(it.userName, it.password), it.title.ifBlank { untitled }) }
+        else vault.filledDraft(entry).let { onFill(Login(it.userName, it.password), it.title.ifBlank { untitled }) }
     }
     fun pick(entry: Entry) = if (entry.check(target) == Check.FITS) fill(entry) else asked = entry.uuid
     LaunchedEffect(Unit) {
@@ -136,7 +136,7 @@ private fun FillLogin(actions: VaultActions, open: SessionState.Open, task: Auto
     EditQuestions(actions, open) { linking?.let(vault::entry)?.let(::fill) }
     val entry = asked?.let(vault::entry) ?: return
     val close = { asked = null }
-    val title = entry.toDraft().title.ifBlank { untitled }
+    val title = vault.filledDraft(entry).title.ifBlank { untitled }
     fun link() {
         val app = target as? FillTarget.App ?: return
         linking = entry.uuid
@@ -197,7 +197,8 @@ private fun SaveLogin(actions: VaultActions, open: SessionState.Open, task: Auto
             Text(stringResource(R.string.save_which), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             LazyColumn(Modifier.weight(1f)) {
                 items(ids.mapNotNull(vault::entry), { it.uuid.toString() }) { entry ->
-                    ItemRow(entry.toDraft().title, listOf(entry.toDraft().userName).filter { it.isNotEmpty() }, null, { update(entry.uuid) })
+                    val draft = vault.filledDraft(entry)
+                    ItemRow(draft.title, listOf(draft.userName).filter { it.isNotEmpty() }, null, { update(entry.uuid) })
                 }
                 item { ItemRow(stringResource(R.string.new_entry), emptyList(), null, ::add) }
             }
@@ -220,7 +221,7 @@ private fun EntryPicker(actions: VaultActions, vault: Vault, fitting: List<Entry
             Text(stringResource(if (query.isBlank()) R.string.fill_none else R.string.search_nothing), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center)
         } else LazyColumn(Modifier.weight(1f)) {
             items(list, { it.uuid.toString() }) { entry ->
-                val draft = entry.toDraft()
+                val draft = vault.filledDraft(entry)
                 ItemRow(draft.title, listOf(draft.userName, draft.url).filter { it.isNotEmpty() }, null, { onPick(entry) })
             }
         }

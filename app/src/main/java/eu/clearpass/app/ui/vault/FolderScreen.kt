@@ -54,7 +54,8 @@ import eu.clearpass.app.vault.moveFolder
 import eu.clearpass.app.vault.recycleFolder
 import eu.clearpass.app.vault.renameFolder
 import eu.clearpass.app.vault.search
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.Vault
+import eu.clearpass.app.vault.filledDraft
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,10 +81,10 @@ fun FolderScreen(actions: VaultActions, open: SessionState.Open, id: UUID?) {
     val rows by produceState<List<Row>?>(null, vault, folder.uuid, query, locale) {
         value = withContext(Dispatchers.Default) {
             if (query.isNotBlank()) {
-                vault.search(query).map { it.row(vault.folderOf(it.uuid)?.let { parent -> vault.pathOf(parent.uuid) }.orEmpty()) }
+                vault.search(query).map { it.row(vault, vault.folderOf(it.uuid)?.let { parent -> vault.pathOf(parent.uuid) }.orEmpty()) }
             } else {
                 val list = vault.listFolder(folder.uuid, locale)
-                list.folders.map { Row(it.uuid, true, it.name, "") } + list.entries.map { it.row() }
+                list.folders.map { Row(it.uuid, true, it.name, "") } + list.entries.map { it.row(vault) }
             }
         }
     }
@@ -149,7 +150,7 @@ fun FolderScreen(actions: VaultActions, open: SessionState.Open, id: UUID?) {
     }
 }
 
-private fun Entry.row(path: String = "") = toDraft().let { Row(uuid, false, it.title, it.userName, path) }
+private fun Entry.row(vault: Vault, path: String = "") = vault.filledDraft(this).let { Row(uuid, false, it.title, it.userName, path) }
 
 @Composable
 private fun VaultRow(row: Row, onClick: () -> Unit) =

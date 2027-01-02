@@ -30,7 +30,7 @@ import eu.clearpass.app.ui.theme.LocalClearColors
 import eu.clearpass.app.vault.Vault
 import eu.clearpass.app.vault.emptyRecycleBin
 import eu.clearpass.app.vault.moveFolder
-import eu.clearpass.app.vault.toDraft
+import eu.clearpass.app.vault.filledDraft
 
 /** Folders in the bin and all entries in it, also those inside such a folder. */
 @Composable
@@ -68,7 +68,8 @@ fun RecycleBinScreen(actions: VaultActions, vault: Vault) {
                     }
                 }
                 items(entries, { it.first.uuid.toString() }) { (entry, path) ->
-                    ItemRow(entry.toDraft().title, listOf(entry.toDraft().userName, path).filter { it.isNotEmpty() }, null, { navigator.open(Screen.Entry(entry.uuid)) })
+                    val draft = vault.filledDraft(entry)
+                    ItemRow(draft.title, listOf(draft.userName, path).filter { it.isNotEmpty() }, null, { navigator.open(Screen.Entry(entry.uuid)) })
                 }
             }
         }
