@@ -52,4 +52,4 @@
 - [x] 3 Einstellung `neverFill`, Dienst, Vorschläge
 - [x] 4 `AutofillActivity`: entsperren, auswählen, nachfragen, speichern
 - [x] 5 Einrichtungshilfe, Liste „nie ausfüllen“, verknüpfte Apps im Eintrag
-- [x] 6 Geprüft auf `emulator-5582`: Chrome, Test-App (Views), clearmail (Compose), gefälschte App mit gleichem Namen und anderer Signatur, Popup und Vorschläge in der Tastatur. Offen: Firefox und eine dritte App, beim Handytest.
+- [x] 6 Geprüft auf `emulator-5582`: Chrome, Test-App (Views), clearmail (Compose), gefälschte App mit gleichem Namen und anderer Signatur, Popup und Vorschläge in der Tastatur. Am 02.01.2027 in einem eigenen Emulator nachgeholt: Firefox 162 und Chrome 159 (ausfüllen, neue Anmeldung speichern), Hinweis bei zu altem Chrome, `SecretClipboardTest`. Eine fremde dritte App ist nicht geprüft.
