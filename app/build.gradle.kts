@@ -132,6 +132,8 @@ tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(copy
 val copyReleaseBundle = tasks.register<Copy>("copyReleaseBundle") {
     from(layout.buildDirectory.dir("outputs/bundle/release")) { include("*.aab") }
     into(localProperties.getProperty("playStore.bundleDir")?.let { file(it) } ?: rootProject.file("apk"))
-    rename { "clearpass-${android.defaultConfig.versionName}-${android.defaultConfig.versionCode}.aab" }
+    // Worked out here, because the configuration cache cannot store a reference to the script.
+    val name = "clearpass-${android.defaultConfig.versionName}-${android.defaultConfig.versionCode}.aab"
+    rename { name }
 }
 tasks.matching { it.name == "bundleRelease" }.configureEach { finalizedBy(copyReleaseBundle) }
